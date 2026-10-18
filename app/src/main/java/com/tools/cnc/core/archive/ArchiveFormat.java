@@ -10,9 +10,10 @@ import java.util.Locale;
 /**
  * Sniffs the real container format of an archive from its leading bytes.
  *
- * <p>The file extension is not trustworthy (an {@code .rar} file may be RAR5, which
- * junrar cannot read), so the format is detected before extraction starts and the UI
- * can warn the user up front instead of failing halfway through.
+ * <p>The file extension is not trustworthy (an {@code .rar} file may be RAR5),
+ * so the format is detected before extraction starts and the right engine is
+ * picked: RAR5 goes to {@link SevenZipHandler} (native 7-Zip), RAR4 to
+ * {@link RarHandler} (junrar), ZIP to {@link ZipHandler} (zip4j).</p>
  */
 public final class ArchiveFormat {
 
@@ -20,7 +21,7 @@ public final class ArchiveFormat {
         /** Local file header / end-of-central-directory / spanned signature. */
         ZIP,
         RAR4,
-        /** WinRAR 5.0+ default container: not readable by junrar. */
+        /** WinRAR 5.0+ default container, handled by the bundled 7-Zip engine. */
         RAR5,
         UNKNOWN
     }
@@ -79,8 +80,8 @@ public final class ArchiveFormat {
         }
     }
 
-    /** {@code true} when the file is the RAR5 container that junrar rejects. */
-    public static boolean isUnsupportedRar5(File file) {
+    /** {@code true} when the file uses the RAR5 container (WinRAR 5.0+). */
+    public static boolean isRar5(File file) {
         return probe(file) == Kind.RAR5;
     }
 

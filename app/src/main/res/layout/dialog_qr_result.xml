@@ -7,7 +7,8 @@
     android:orientation="vertical"
     android:paddingStart="24dp"
     android:paddingEnd="24dp"
-    android:paddingTop="8dp">
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
 
     <!-- Read-only but selectable: user can long-press to select and copy -->
     <TextView
@@ -24,6 +25,15 @@
         android:padding="12dp"
         android:background="@drawable/qr_result_text_bg" />
 
+    <!--
+      All three buttons share identical geometry (56dp + inset 0 + zero padding)
+      so they render at the same height.
+      Note: Material3 button styles set android:insetTop/Bottom = m3_btn_inset (4dp),
+      which paints the shape 8dp shorter than the layout box. Overriding them with
+      android:inset*=0dp keeps the full 56dp. The previous "confirm" was the dialog's
+      built-in positive button (48dp text button, no background), which is why the
+      buttons looked inconsistent.
+    -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -35,10 +45,18 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
+            android:gravity="center"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:text="@string/qr_copy_all"
+            android:textAllCaps="false"
             android:textSize="14sp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
             app:cornerRadius="0dp" />
 
         <Space
@@ -47,15 +65,45 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_open_browser"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
+            android:gravity="center"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:text="@string/qr_open_browser"
+            android:textAllCaps="false"
             android:textSize="14sp"
             android:visibility="gone"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
             app:cornerRadius="0dp" />
+
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_confirm"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:paddingTop="0dp"
+        android:paddingBottom="0dp"
+        android:text="@string/confirm"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        android:insetTop="0dp"
+        app:cornerRadius="0dp" />
 
 </LinearLayout>

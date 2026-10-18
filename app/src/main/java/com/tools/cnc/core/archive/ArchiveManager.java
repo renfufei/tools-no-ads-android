@@ -35,6 +35,7 @@ public class ArchiveManager {
 
     private final ZipHandler zipHandler;
     private final RarHandler rarHandler;
+    private final SevenZipHandler sevenZipHandler;
 
     // -------------------------------------------------------------------------
     // Constructors
@@ -44,6 +45,7 @@ public class ArchiveManager {
     public ArchiveManager() {
         this.zipHandler = new ZipHandler();
         this.rarHandler = new RarHandler();
+        this.sevenZipHandler = new SevenZipHandler();
     }
 
     /**
@@ -54,8 +56,21 @@ public class ArchiveManager {
      * @param rarHandler RAR handler to use.
      */
     public ArchiveManager(ZipHandler zipHandler, RarHandler rarHandler) {
+        this(zipHandler, rarHandler, new SevenZipHandler());
+    }
+
+    /**
+     * Full constructor, including the native 7-Zip engine used for RAR5.
+     *
+     * @param zipHandler       ZIP handler to use.
+     * @param rarHandler       RAR4 handler to use.
+     * @param sevenZipHandler  RAR5 handler (native 7-Zip) to use.
+     */
+    public ArchiveManager(ZipHandler zipHandler, RarHandler rarHandler,
+                          SevenZipHandler sevenZipHandler) {
         this.zipHandler = zipHandler;
         this.rarHandler = rarHandler;
+        this.sevenZipHandler = sevenZipHandler;
     }
 
     // -------------------------------------------------------------------------
@@ -119,7 +134,9 @@ public class ArchiveManager {
     /**
      * Extracts an archive to the specified output directory.
      *
-     * <p>Supported formats: {@code .zip}, {@code .rar}.
+     * <p>Supported containers: {@code .zip}, RAR4 and RAR5 ({@code .rar}). The real
+     * container is sniffed first, so an {@code .rar} file that is actually RAR5 is
+     * routed to the native 7-Zip engine instead of junrar.
      *
      * @param archiveFile Archive to extract.
      * @param outputDir   Destination directory (created if absent).
@@ -135,6 +152,11 @@ public class ArchiveManager {
 
         if (archiveFile == null) {
             callback.onError("Archive file must not be null.");
+            return;
+        }
+
+        if (ArchiveFormat.isRar5(archiveFile)) {
+            sevenZipHandler.decompress(archiveFile, outputDir, password, callback);
             return;
         }
 
@@ -159,8 +181,9 @@ public class ArchiveManager {
      * Returns {@code true} if the archive is password-protected.
      *
      * <p>This is a synchronous, lightweight check. For ZIP files it reads only
-     * the central directory; for RAR files it scans file headers. Either way
-     * it should be fast enough to call on a background thread if needed.
+     * the central directory; for RAR files it scans file headers; RAR5 also
+     * counts encrypted headers ({@code -hp}), which cannot be opened at all
+     * without the password.
      *
      * @param archiveFile The archive to inspect.
      * @return {@code true} if encrypted, {@code false} if not or on any error.
@@ -168,6 +191,10 @@ public class ArchiveManager {
     public boolean isEncrypted(File archiveFile) {
         if (archiveFile == null || !archiveFile.exists()) {
             return false;
+        }
+
+        if (ArchiveFormat.isRar5(archiveFile)) {
+            return sevenZipHandler.isEncrypted(archiveFile);
         }
 
         String ext = getExtension(archiveFile);

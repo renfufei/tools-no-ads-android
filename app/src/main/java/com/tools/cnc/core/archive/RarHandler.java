@@ -27,23 +27,14 @@ import java.util.concurrent.Executors;
  * <p>All I/O operations run on a dedicated background thread. Callbacks are
  * always delivered on the Android main thread via a {@link Handler}.
  *
- * <p><b>RAR5 is not supported.</b> junrar only reads the RAR4 container; when it meets
- * a RAR5 file it throws {@code UnsupportedRarV5Exception}, whose message is
- * {@code null} — which used to surface as the useless "RAR error during extraction: null".
- * The container is therefore sniffed up front and reported in plain language.
+ * <p><b>RAR4 only.</b> junrar reads the RAR4 container; RAR5 (WinRAR 5.0+) is
+ * routed to {@link SevenZipHandler} by {@link ArchiveManager} before it ever
+ * reaches this class. The {@code UnsupportedRarV5Exception} below is therefore
+ * only a defensive fallback for files whose container could not be sniffed.
  *
  * <p>Note: junrar supports decompression only. RAR creation is not provided.
  */
 public class RarHandler {
-
-    /** Shown whenever a RAR5 (WinRAR 5.0+) container is encountered. */
-    static final String RAR5_UNSUPPORTED_MESSAGE =
-            "该文件是 RAR5 格式（WinRAR 5.0 及以上版本的默认格式），"
-                    + "当前内置组件只支持解压 RAR4，无法处理该文件。\n\n"
-                    + "可选方案：\n"
-                    + "· 请对方改用 ZIP 重新打包（推荐）；\n"
-                    + "· 在 WinRAR 中把「压缩文件格式」改为 RAR4 后重新压缩；\n"
-                    + "· 或先用其它解压工具（如 ZArchiver）在手机上解开该文件。";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -82,11 +73,6 @@ public class RarHandler {
         }
         if (outputDir == null) {
             postError(callback, "输出目录不能为空。");
-            return;
-        }
-        // Reject RAR5 before doing any work.
-        if (ArchiveFormat.isUnsupportedRar5(rarFile)) {
-            postError(callback, RAR5_UNSUPPORTED_MESSAGE);
             return;
         }
 
@@ -183,7 +169,8 @@ public class RarHandler {
                 postSuccess(callback, outputDir.getAbsolutePath());
 
             } catch (UnsupportedRarV5Exception e) {
-                postError(callback, RAR5_UNSUPPORTED_MESSAGE);
+                postError(callback, "该文件是 RAR5 格式，但未能通过内置 7-Zip 引擎识别。\n"
+                        + "请确认文件是否完整，或重新获取后再试。");
             } catch (UnsupportedRarEncryptedException e) {
                 postError(callback, "该 RAR 使用了当前组件不支持的加密方式（加密头 / -hp），无法解压。\n\n"
                         + "建议先用其它工具解除加密，或改用 ZIP 重新打包。");
@@ -226,14 +213,14 @@ public class RarHandler {
      * Returns {@code true} if the RAR archive is password-protected.
      *
      * <p>This is a synchronous check and may be called from any thread.
-     * RAR5 files always report {@code false} — junrar cannot read them at all,
-     * which is surfaced separately by {@link ArchiveFormat#isUnsupportedRar5(File)}.
+     * RAR5 cannot be read by junrar; {@link ArchiveManager} asks
+     * {@link SevenZipHandler} for those files instead.
      *
      * @param rarFile The RAR file to inspect.
      * @return {@code true} if encrypted, {@code false} otherwise or on error.
      */
     public boolean isEncrypted(File rarFile) {
-        if (rarFile == null || !rarFile.exists() || ArchiveFormat.isUnsupportedRar5(rarFile)) {
+        if (rarFile == null || !rarFile.exists()) {
             return false;
         }
         Archive archive = null;

@@ -39,7 +39,6 @@ public class DecompressFragment extends Fragment {
 
     private File archiveFile;
     private File targetDir;
-    private boolean unsupportedRar5;
 
     private final TextWatcher folderNameWatcher = new TextWatcher() {
         @Override
@@ -186,11 +185,14 @@ public class DecompressFragment extends Fragment {
         if (binding == null || info == null) {
             return;
         }
-        unsupportedRar5 = info.unsupportedRar5;
-        binding.tvFormatWarning.setVisibility(unsupportedRar5 ? View.VISIBLE : View.GONE);
+        // RAR5 is now handled by the bundled 7-Zip engine, so only the
+        // encrypted flag still changes the form.
         binding.layoutPasswordWrapper.setVisibility(info.encrypted ? View.VISIBLE : View.GONE);
-        binding.btnStartDecompress.setEnabled(!unsupportedRar5
-                && !Boolean.TRUE.equals(viewModel.getIsDecompressing().getValue()));
+        binding.btnStartDecompress.setEnabled(
+                !Boolean.TRUE.equals(viewModel.getIsDecompressing().getValue()));
+        if (info.encrypted) {
+            binding.etPassword.requestFocus();
+        }
     }
 
     private void applyBusy(Boolean busy) {
@@ -201,7 +203,7 @@ public class DecompressFragment extends Fragment {
         binding.btnChangeTargetDir.setEnabled(!isBusy);
         binding.etFolderName.setEnabled(!isBusy);
         binding.etPassword.setEnabled(!isBusy);
-        binding.btnStartDecompress.setEnabled(!isBusy && !unsupportedRar5);
+        binding.btnStartDecompress.setEnabled(!isBusy);
     }
 
     // -------------------------------------------------------------------------
@@ -262,6 +264,14 @@ public class DecompressFragment extends Fragment {
             public void onError(String message) {
                 viewModel.setDecompressing(false);
                 dismissProgress();
+                // Wrong password: reveal the field so the user can retype it
+                // without leaving the screen.
+                if (binding != null && message != null && message.contains("密码")) {
+                    binding.layoutPasswordWrapper.setVisibility(View.VISIBLE);
+                    binding.etPassword.requestFocus();
+                    binding.layoutPassword.setError(
+                            getString(R.string.decompress_password_wrong));
+                }
                 // Full detail goes into a scrollable dialog instead of a toast.
                 ErrorDialogFragment.showError(getChildFragmentManager(),
                         getString(R.string.error), message);

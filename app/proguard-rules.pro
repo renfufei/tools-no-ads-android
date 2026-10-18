@@ -18,3 +18,7 @@
 # CameraX
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
+
+# 7-Zip-JBinding (JNI, native side binds Java classes by name)
+-keep class net.sf.sevenzipjbinding.** { *; }
+-dontwarn net.sf.sevenzipjbinding.**

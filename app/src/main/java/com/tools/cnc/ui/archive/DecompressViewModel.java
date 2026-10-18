@@ -22,12 +22,10 @@ public class DecompressViewModel extends ViewModel {
     public static class ArchiveInfo {
         public final String formatLabel;
         public final boolean encrypted;
-        public final boolean unsupportedRar5;
 
-        ArchiveInfo(String formatLabel, boolean encrypted, boolean unsupportedRar5) {
+        ArchiveInfo(String formatLabel, boolean encrypted) {
             this.formatLabel = formatLabel;
             this.encrypted = encrypted;
-            this.unsupportedRar5 = unsupportedRar5;
         }
     }
 
@@ -75,17 +73,14 @@ public class DecompressViewModel extends ViewModel {
         }
         infoRequested = true;
         executor.execute(() -> {
-            boolean unsupportedRar5 = ArchiveFormat.isUnsupportedRar5(archive);
             boolean encrypted = false;
-            if (!unsupportedRar5) {
-                try {
-                    encrypted = new ArchiveManager().isEncrypted(archive);
-                } catch (Throwable ignored) {
-                    // Unknown encryption state: the extraction call will report it.
-                }
+            try {
+                encrypted = new ArchiveManager().isEncrypted(archive);
+            } catch (Throwable ignored) {
+                // Unknown encryption state: the extraction call will report it.
             }
             archiveInfo.postValue(new ArchiveInfo(
-                    ArchiveFormat.describe(archive), encrypted, unsupportedRar5));
+                    ArchiveFormat.describe(archive), encrypted));
         });
     }
 
