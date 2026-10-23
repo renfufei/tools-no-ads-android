@@ -89,6 +89,11 @@ public class FilePickerViewModel extends ViewModel {
     /**
      * Applies a selection change. In decompress mode selection is exclusive
      * (one archive at a time).
+     *
+     * <p>Rows are replaced with updated copies rather than mutated in place: the
+     * adapter's DiffUtil compares old vs new items, and an object mutated on both
+     * sides of the comparison looks unchanged, so the row would keep its old
+     * background.</p>
      */
     public void applySelection(FileItem item, boolean selected) {
         if (item == null) {
@@ -98,31 +103,35 @@ public class FilePickerViewModel extends ViewModel {
         if (items == null) {
             return;
         }
-        if (!isCompressMode()) {
-            // Exclusive selection: one archive at a time.
-            for (FileItem other : items) {
-                if (other != item) {
-                    other.setSelected(false);
-                }
+        boolean exclusive = !isCompressMode();
+        List<FileItem> updated = new ArrayList<>(items.size());
+        for (FileItem current : items) {
+            if (current.getFile().equals(item.getFile())) {
+                updated.add(current.withSelected(selected));
+            } else if (exclusive && current.isSelected()) {
+                // Exclusive selection: the previous archive drops its highlight.
+                updated.add(current.withSelected(false));
+            } else {
+                updated.add(current);
             }
         }
-        item.setSelected(selected);
-        notifyListChanged(items);
+        notifyListChanged(updated);
     }
 
     public void clearSelection() {
         List<FileItem> items = fileList.getValue();
         if (items != null) {
+            List<FileItem> updated = new ArrayList<>(items.size());
             for (FileItem item : items) {
-                item.setSelected(false);
+                updated.add(item.isSelected() ? item.withSelected(false) : item);
             }
-            notifyListChanged(items);
+            notifyListChanged(updated);
         }
     }
 
     /**
-     * Re-publishes a fresh list snapshot so the adapter's DiffUtil picks up the
-     * selection change (avoids notifyDataSetChanged on a ListAdapter).
+     * Publishes the new list snapshot. Items are immutable, so a changed selection
+     * arrives here as a different object and DiffUtil rebinds exactly those rows.
      */
     private void notifyListChanged(List<FileItem> items) {
         fileList.setValue(new ArrayList<>(items));
@@ -152,6 +161,20 @@ public class FilePickerViewModel extends ViewModel {
             }
         }
         return paths;
+    }
+
+    /** The selected rows themselves, in list order (decompress mode holds at most one). */
+    public List<FileItem> getSelectedItems() {
+        List<FileItem> selected = new ArrayList<>();
+        List<FileItem> items = fileList.getValue();
+        if (items != null) {
+            for (FileItem item : items) {
+                if (item.isSelected()) {
+                    selected.add(item);
+                }
+            }
+        }
+        return selected;
     }
 
     public void refresh() {

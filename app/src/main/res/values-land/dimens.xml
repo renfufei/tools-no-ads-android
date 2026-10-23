@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Landscape: vertical space is the scarce resource, so the app bar drops from
+      56dp to 48dp (still a legal touch target) and page padding shrinks a little.
+    -->
+    <dimen name="app_bar_height">48dp</dimen>
+    <dimen name="page_padding">12dp</dimen>
+    <dimen name="action_rail_width">160dp</dimen>
+    <dimen name="qr_viewfinder_size">180dp</dimen>
+</resources>

@@ -9,13 +9,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentQrToolsBinding;
 import com.tools.cnc.databinding.ItemModuleCardBinding;
 import com.tools.cnc.ui.home.ModuleItem;
+import com.tools.cnc.util.ScreenUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -45,7 +46,8 @@ public class QrToolsFragment extends Fragment {
                         R.drawable.ic_qr_create, R.id.action_qrTools_to_generate)
         );
 
-        binding.recyclerTools.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.recyclerTools.setLayoutManager(new GridLayoutManager(requireContext(),
+                ScreenUtils.columns(requireContext(), 1, 2)));
         binding.recyclerTools.setAdapter(new ToolAdapter(tools));
     }
 

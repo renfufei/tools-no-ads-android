@@ -27,6 +27,12 @@
     <string name="picker_empty_dir">此目录没有子文件夹</string>
     <string name="picker_use_current_dir">使用此目录</string>
     <string name="picker_current_dir">当前目录：%1$s</string>
+    <string name="picker_selected_none_archive">尚未选择压缩包</string>
+    <string name="picker_selected_none_files">尚未选择文件</string>
+    <string name="picker_selected_none_hint">点按列表中的 ZIP / RAR 即可选中</string>
+    <string name="picker_selected_meta">%1$s · %2$s</string>
+    <string name="picker_selected_more"> 等 %1$d 个</string>
+    <string name="picker_selected_dir_label">当前目录</string>
     <string name="compress_output_settings">输出设置</string>
     <string name="compress_change_dir">更改</string>
     <string name="compress_default_name">压缩包-%1$s.zip</string>
@@ -97,6 +103,28 @@
     <!-- File Type -->
     <string name="filetype_title">文件类型识别</string>
     <string name="select_files">选择文件</string>
+    <string name="filetype_hint">支持一次选择多个文件，每个文件单独给出识别结果</string>
+    <string name="filetype_clear">清空</string>
+    <string name="filetype_scanning">识别中…</string>
+    <string name="filetype_empty">还没有选择文件\n点击上方按钮开始识别</string>
+    <string name="filetype_summary">已识别 %1$d 个文件 · %2$d 个与扩展名不符</string>
+    <string name="filetype_summary_all_match">已识别 %1$d 个文件 · 扩展名全部与实际内容一致</string>
+    <string name="filetype_status_match">内容匹配</string>
+    <string name="filetype_status_mismatch">内容不符</string>
+    <string name="filetype_status_no_ext">无扩展名</string>
+    <string name="filetype_status_unknown">未知类型</string>
+    <string name="filetype_status_error">读取失败</string>
+    <string name="filetype_type_unknown">无法识别（文件头不匹配任何已知格式）</string>
+    <string name="filetype_meta">%1$s · %2$s</string>
+    <string name="filetype_meta_size_unknown">大小未知</string>
+    <string name="filetype_verdict_match">扩展名 .%1$s 与实际内容一致</string>
+    <string name="filetype_verdict_mismatch">扩展名写的是 .%1$s，实际内容是 %2$s（.%3$s）</string>
+    <string name="filetype_verdict_no_ext">文件没有扩展名，实际内容是 %1$s（.%2$s）</string>
+    <string name="filetype_verdict_unknown">文件头无法匹配已知格式，可能是特殊、加密或空文件</string>
+    <string name="filetype_verdict_error">文件读取失败，无法检测内容</string>
+    <string name="filetype_confidence_low">（文件较小，识别结果仅供参考）</string>
+    <string name="qr_choose_hint">发现 %1$d 个二维码，点选要使用的那个</string>
+    <string name="qr_choose_hint_short">点选要使用的二维码</string>
 
     <!-- QR Code -->
     <string name="module_qrcode">二维码</string>
@@ -113,8 +141,9 @@
     <string name="qr_camera_permission_msg">需要相机权限才能扫描二维码，您也可以从相册选择图片识别</string>
     <string name="qr_camera_permission_grant">授权相机</string>
     <string name="qr_result_title">识别结果</string>
-    <string name="qr_copy_all">复制全部</string>
-    <string name="qr_open_browser">浏览器中打开</string>
+    <string name="qr_copy_clipboard">复制到剪贴板</string>
+    <string name="qr_open_browser">浏览器打开</string>
+    <string name="qr_close">关闭</string>
     <string name="qr_copied">已复制到剪贴板</string>
     <string name="qr_opened">已在浏览器中打开</string>
     <string name="qr_closed">已关闭</string>
@@ -134,7 +163,8 @@
     <!-- Crop black border -->
     <string name="crop_border_hint">选择一张图片开始</string>
     <string name="crop_border_reselect">重新选择图片</string>
-    <string name="crop_border_auto_detect">自动识别状态栏 / 导航栏</string>
+    <string name="crop_border_auto_detect">识别边框</string>
+    <string name="crop_border_group_band">边框范围</string>
     <string name="crop_border_ignore_top">顶部忽略</string>
     <string name="crop_border_ignore_bottom">底部忽略</string>
     <string name="crop_border_advanced">高级参数</string>
@@ -151,4 +181,13 @@
     <string name="crop_border_auto_done">已识别：上 %1$dpx / 下 %2$dpx，可拖动琥珀色虚线微调</string>
     <string name="crop_border_no_image">请先选择图片</string>
     <string name="crop_border_saved">已保存：%1$s</string>
+    <string name="crop_border_delete_original">保存后删除原图</string>
+    <string name="crop_border_delete_original_hint">仅在保存成功后删除本次选择的图片</string>
+    <string name="crop_border_delete_confirm_title">开启后删除原图？</string>
+    <string name="crop_border_delete_confirm_message">每次保存成功后，会同时删除你这次选择的原始图片。Android 11 及以上会先移入系统相册的「回收站」，约 30 天后自动清除；其他情况为直接删除，无法恢复。</string>
+    <string name="crop_border_delete_confirm_action">开启</string>
+    <string name="crop_border_deleted_suffix">原图已删除</string>
+    <string name="crop_border_trashed_suffix">原图已移入回收站</string>
+    <string name="crop_border_delete_cancelled_suffix">原图未删除</string>
+    <string name="crop_border_delete_failed_suffix">原图删除失败（没有删除权限）</string>
 </resources>

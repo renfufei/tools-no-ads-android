@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavBackStackEntry;
@@ -17,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentFilePickerBinding;
+import com.tools.cnc.util.FileUtils;
 
 import java.io.File;
 import java.util.List;
@@ -87,6 +89,7 @@ public class FilePickerFragment extends Fragment {
             binding.btnConfirm.setText(R.string.file_picker_confirm);
         }
         updateToolbarTitle();
+        installUpNavigation();
 
         adapter = new FileAdapter();
         // Folder rows get an explicit pick button so "enter" and "select" are distinct.
@@ -148,23 +151,88 @@ public class FilePickerFragment extends Fragment {
         }
     }
 
+    /**
+     * The toolbar up arrow browses one directory up instead of leaving the picker: in a
+     * file browser "up" means the parent folder, and exiting the picker has its own
+     * "取消" action in the app bar (see MainActivity#setUpAppBarAction). Only at the file
+     * system root does the arrow fall back to closing the picker.
+     */
+    private void installUpNavigation() {
+        Toolbar toolbar = requireActivity().findViewById(R.id.toolbar);
+        if (toolbar == null) {
+            return;
+        }
+        toolbar.setNavigationOnClickListener(v -> {
+            if (!viewModel.navigateUp()) {
+                Navigation.findNavController(requireView()).popBackStack();
+            }
+        });
+    }
+
     private void applySelection(FileItem item, boolean selected) {
         viewModel.applySelection(item, selected);
         updateBottomBar();
     }
 
+    /**
+     * Bottom bar always answers "what am I about to act on?":
+     * <ul>
+     *   <li>decompress — the chosen archive's name plus size and date, because a bare
+     *       "已选 1 个" leaves the user guessing which file was tapped;</li>
+     *   <li>compress — the count plus the first few names;</li>
+     *   <li>pick_dir — the folder that will be used.</li>
+     * </ul>
+     */
     private void updateBottomBar() {
+        List<FileItem> selected = viewModel.getSelectedItems();
+
         if (dirMode) {
             // Nothing to select: the folder currently being browsed is the answer.
             File dir = viewModel.getCurrentDir();
             binding.btnConfirm.setEnabled(dir != null);
-            binding.tvSelectedCount.setText(dir == null ? ""
-                    : getString(R.string.picker_current_dir, dir.getAbsolutePath()));
+            binding.tvSelectedPrimary.setText(R.string.picker_selected_dir_label);
+            binding.tvSelectedDetail.setText(dir == null ? "" : dir.getAbsolutePath());
+            showSelectionMark(dir != null);
             return;
         }
-        int count = viewModel.getSelectedCount();
-        binding.btnConfirm.setEnabled(count > 0);
-        binding.tvSelectedCount.setText(getString(R.string.file_picker_selected_count, count));
+
+        binding.btnConfirm.setEnabled(!selected.isEmpty());
+        if (compressMode) {
+            binding.tvSelectedPrimary.setText(selected.isEmpty()
+                    ? getString(R.string.picker_selected_none_files)
+                    : getString(R.string.file_picker_selected_count, selected.size()));
+            binding.tvSelectedDetail.setText(selected.isEmpty() ? "" : describeSelection(selected));
+        } else if (selected.isEmpty()) {
+            binding.tvSelectedPrimary.setText(R.string.picker_selected_none_archive);
+            binding.tvSelectedDetail.setText(R.string.picker_selected_none_hint);
+        } else {
+            FileItem item = selected.get(0);
+            binding.tvSelectedPrimary.setText(item.getName());
+            binding.tvSelectedDetail.setText(getString(R.string.picker_selected_meta,
+                    FileUtils.formatFileSize(item.getSize()),
+                    FileUtils.formatDate(item.getLastModified())));
+        }
+        showSelectionMark(!selected.isEmpty());
+    }
+
+    /** First few names joined with "、", with a "等 N 个" tail when the list is longer. */
+    private String describeSelection(List<FileItem> selected) {
+        StringBuilder text = new StringBuilder();
+        int shown = Math.min(selected.size(), 3);
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) {
+                text.append('、');
+            }
+            text.append(selected.get(i).getName());
+        }
+        if (selected.size() > shown) {
+            text.append(getString(R.string.picker_selected_more, selected.size() - shown));
+        }
+        return text.toString();
+    }
+
+    private void showSelectionMark(boolean visible) {
+        binding.ivSelectedState.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     private void confirmSelection() {

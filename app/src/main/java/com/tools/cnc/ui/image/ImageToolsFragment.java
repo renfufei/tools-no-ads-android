@@ -9,13 +9,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentImageToolsBinding;
 import com.tools.cnc.databinding.ItemModuleCardBinding;
 import com.tools.cnc.ui.home.ModuleItem;
+import com.tools.cnc.util.ScreenUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -48,7 +49,8 @@ public class ImageToolsFragment extends Fragment {
                         R.drawable.ic_image, R.id.action_imageTools_to_convertFormat)
         );
 
-        binding.recyclerTools.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.recyclerTools.setLayoutManager(new GridLayoutManager(requireContext(),
+                ScreenUtils.columns(requireContext(), 1, 3)));
         binding.recyclerTools.setAdapter(new ToolAdapter(tools));
     }
 

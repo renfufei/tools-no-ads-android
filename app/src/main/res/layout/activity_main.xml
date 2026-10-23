@@ -23,10 +23,32 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="@dimen/app_bar_height"
             android:background="?attr/colorPrimary"
             app:titleTextColor="@color/on_primary"
             app:navigationIconTint="@color/on_primary" />
+
+        <!--
+          Text action on the trailing edge of the app bar. The file picker uses it as
+          "取消" (leave the picker) while its up arrow walks up one directory; every other
+          screen keeps it hidden. A TextView is used instead of a toolbar menu item so the
+          colour on the blue bar is explicit.
+        -->
+        <TextView
+            android:id="@+id/btn_app_bar_action"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/cancel"
+            android:textColor="@color/on_primary"
+            android:textSize="15sp"
+            android:visibility="gone" />
 
     </FrameLayout>
 

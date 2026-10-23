@@ -129,6 +129,7 @@ public class ConvertFormatFragment extends Fragment {
                     }
                     binding.tvSelectedCount.setText("转换完成");
                     binding.btnConvert.setEnabled(true);
+                    StorageHelper.publishToMediaStore(requireContext(), outputFiles);
                     Toast.makeText(requireContext(), getString(R.string.success), Toast.LENGTH_SHORT).show();
                 });
             }

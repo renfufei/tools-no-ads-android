@@ -10,7 +10,9 @@ import android.os.Looper;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -468,9 +470,9 @@ public class BorderCropper {
                 String errorMsg = null;
 
                 try {
-                    String base = baseName(inputFile.getName());
                     String ext = extension(inputFile.getName());
-                    String outName = base + "_cropped." + (ext.isEmpty() ? "jpg" : ext);
+                    String outName = uniqueName(outputDir,
+                            "cropped-" + timestamp() + "." + (ext.isEmpty() ? "jpg" : ext));
                     outFile = new File(outputDir, outName);
                     crop(inputFile, outFile, opts);
                 } catch (OutOfMemoryError oom) {
@@ -591,9 +593,30 @@ public class BorderCropper {
         return (dot >= 0 && dot < filename.length() - 1) ? filename.substring(dot + 1) : "";
     }
 
-    private static String baseName(String filename) {
-        int dot = filename.lastIndexOf('.');
-        return (dot > 0) ? filename.substring(0, dot) : filename;
+    /** {@code 20261021-152737-123}: date, clock and millisecond within the second. */
+    private static String timestamp() {
+        return new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
+    }
+
+    /**
+     * Two crops can land in the same millisecond; append {@code -2}, {@code -3}
+     * and so on rather than silently overwriting the earlier result.
+     */
+    private static String uniqueName(File dir, String fileName) {
+        File candidate = new File(dir, fileName);
+        if (!candidate.exists()) {
+            return fileName;
+        }
+        int dot = fileName.lastIndexOf('.');
+        String base = (dot > 0) ? fileName.substring(0, dot) : fileName;
+        String ext = (dot > 0) ? fileName.substring(dot) : "";
+        for (int i = 2; i < 1000; i++) {
+            String next = base + "-" + i + ext;
+            if (!new File(dir, next).exists()) {
+                return next;
+            }
+        }
+        return fileName;
     }
 
     // -------------------------------------------------------------------------

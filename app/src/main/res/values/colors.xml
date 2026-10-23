@@ -14,5 +14,23 @@
     <color name="on_error">#FFFFFF</color>
     <color name="match_color">#4CAF50</color>
     <color name="mismatch_color">#F44336</color>
-    <color name="row_selected">#1F1976D2</color>
+    <color name="status_neutral">#757575</color>
+    <!--
+      Selected row in the file picker. The previous value was #1F1976D2, a 12%
+      alpha blue, which on a white list was indistinguishable from the surface.
+    -->
+    <color name="row_selected">#E6F0FC</color>
+    <color name="row_selected_stroke">#A8C7EC</color>
+
+    <!--
+      Material 3 neutral roles, re-pointed at the app's blue/white palette.
+      Without these the dialogs keep Material's default lavender surfaces
+      (colorSurfaceContainerHigh) and purple-grey text, which clashes with the
+      blue app bar.
+    -->
+    <color name="surface_variant">#F4F5F7</color>
+    <color name="on_surface_variant">#5F6368</color>
+    <color name="outline_variant">#E3E4E8</color>
+    <color name="secondary_container">#DCEBFB</color>
+    <color name="on_secondary_container">#0D47A1</color>
 </resources>

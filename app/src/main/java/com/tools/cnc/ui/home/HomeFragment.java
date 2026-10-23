@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentHomeBinding;
 import com.tools.cnc.databinding.ItemModuleCardBinding;
+import com.tools.cnc.util.ScreenUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -50,7 +51,8 @@ public class HomeFragment extends Fragment {
                         R.drawable.ic_qrcode, R.id.action_home_to_qrTools)
         );
 
-        binding.recyclerModules.setLayoutManager(new GridLayoutManager(requireContext(), 2));
+        binding.recyclerModules.setLayoutManager(new GridLayoutManager(requireContext(),
+                ScreenUtils.columns(requireContext(), 2, 4)));
         binding.recyclerModules.setAdapter(new ModuleAdapter(modules));
     }
 

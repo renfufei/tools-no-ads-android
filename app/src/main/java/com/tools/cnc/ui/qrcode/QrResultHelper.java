@@ -20,11 +20,25 @@ import com.tools.cnc.util.UrlUtils;
  * Shows a decoded QR result in a dialog: full copy, and an "open in browser"
  * action when the content is a web URL.
  *
- * <p>Every action ends with a Toast and dismisses the dialog, so the user lands
- * back on the previous screen (scan page / tool list) instead of staying on the
- * result popup.</p>
+ * <p>Copying or opening the link finishes the job, so the caller is told to
+ * leave the page — otherwise the live camera keeps running behind a result the
+ * user has already used. Closing the dialog only dismisses it and leaves the
+ * scanner ready for the next code.</p>
  */
 public final class QrResultHelper {
+
+    /** How the dialog ended, so the caller can resume or leave the page. */
+    public interface Listener {
+
+        /** The dialog was dismissed; scanning may resume. */
+        void onDismiss();
+
+        /**
+         * A result action finished and the content has been consumed: the caller
+         * should navigate away from the result page.
+         */
+        void onActionCompleted();
+    }
 
     private QrResultHelper() {
     }
@@ -32,45 +46,59 @@ public final class QrResultHelper {
     /**
      * @param context   a UI context (Activity)
      * @param content   decoded QR content
-     * @param onDismiss invoked when the dialog is dismissed (may be null)
+     * @param listener  notified when the dialog ends (may be null)
      */
-    public static void show(Context context, String content, Runnable onDismiss) {
+    public static void show(Context context, String content, Listener listener) {
         DialogQrResultBinding binding =
                 DialogQrResultBinding.inflate(LayoutInflater.from(context));
         binding.tvContent.setText(content);
-        binding.btnOpenBrowser.setVisibility(
-                UrlUtils.isWebUrl(content) ? View.VISIBLE : View.GONE);
 
+        // A URL payload gets the extra "open in browser" action. The row folds
+        // into two stacked full-width buttons on its own when the labels would
+        // no longer fit side by side (see FlowButtonLayout).
+        boolean isUrl = UrlUtils.isWebUrl(content);
+        binding.btnOpenBrowser.setVisibility(isUrl ? View.VISIBLE : View.GONE);
+
+        // No setTitle(): the title row is drawn inside the content layout so the
+        // close button can sit at its trailing edge.
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.qr_result_title)
                 .setView(binding.getRoot())
                 .create();
         dialog.setOnDismissListener(d -> {
-            if (onDismiss != null) {
-                onDismiss.run();
+            if (listener != null) {
+                listener.onDismiss();
             }
         });
         dialog.show();
 
         binding.btnCopyAll.setOnClickListener(v -> {
             copy(context, content);
-            finishWith(context, dialog, R.string.qr_copied);
+            finishWith(context, dialog, R.string.qr_copied, listener, true);
         });
 
         binding.btnOpenBrowser.setOnClickListener(v -> {
             if (openBrowser(context, content)) {
-                finishWith(context, dialog, R.string.qr_opened);
+                finishWith(context, dialog, R.string.qr_opened, listener, true);
             } else {
                 Toast.makeText(context, R.string.error, Toast.LENGTH_SHORT).show();
             }
         });
 
-        binding.btnConfirm.setOnClickListener(v ->
-                finishWith(context, dialog, R.string.qr_closed));
+        binding.btnClose.setOnClickListener(v ->
+                finishWith(context, dialog, R.string.qr_closed, listener, false));
     }
 
-    /** Dismiss the dialog first, then toast, so the message is not covered. */
-    private static void finishWith(Context context, AlertDialog dialog, int messageRes) {
+    /**
+     * @param completed {@code true} when the result was used and the caller should
+     *                  leave the page, {@code false} for a plain close
+     */
+    private static void finishWith(Context context, AlertDialog dialog, int messageRes,
+                                   Listener listener, boolean completed) {
+        if (completed && listener != null) {
+            // Leave before dismissing: the caller stops the camera and pops the page,
+            // so no frame can decode the same code again behind the closing dialog.
+            listener.onActionCompleted();
+        }
         if (dialog.isShowing()) {
             dialog.dismiss();
         }

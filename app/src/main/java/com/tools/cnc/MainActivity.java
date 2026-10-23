@@ -4,6 +4,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.Window;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -43,6 +44,21 @@ public class MainActivity extends AppCompatActivity {
                 getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
         navController = navHostFragment.getNavController();
         NavigationUI.setupWithNavController(binding.toolbar, navController);
+
+        setUpAppBarAction();
+    }
+
+    /**
+     * The file picker needs two different ways out: its up arrow walks one directory up,
+     * so leaving the picker altogether gets a dedicated "取消" action on the trailing edge
+     * of the app bar. That action stays hidden on every other destination.
+     */
+    private void setUpAppBarAction() {
+        binding.btnAppBarAction.setOnClickListener(v -> navController.popBackStack());
+        navController.addOnDestinationChangedListener((controller, destination, args) ->
+                binding.btnAppBarAction.setVisibility(
+                        destination.getId() == R.id.filePickerFragment
+                                ? View.VISIBLE : View.GONE));
     }
 
     /** Draw edge to edge and pick a system bar icon colour that is visible on our surface. */

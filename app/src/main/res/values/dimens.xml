@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App bar (toolbar) height. Portrait keeps the Material default. -->
+    <dimen name="app_bar_height">56dp</dimen>
+    <!-- Horizontal/vertical padding used by every page root. -->
+    <dimen name="page_padding">16dp</dimen>
+    <!-- Width of the right-hand action rail used in landscape. -->
+    <dimen name="action_rail_width">176dp</dimen>
+    <!-- QR viewfinder box. -->
+    <dimen name="qr_viewfinder_size">260dp</dimen>
+</resources>

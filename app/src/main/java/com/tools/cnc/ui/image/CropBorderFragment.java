@@ -2,15 +2,22 @@ package com.tools.cnc.ui.image;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,11 +25,13 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.tools.cnc.R;
 import com.tools.cnc.core.image.BorderCropper;
 import com.tools.cnc.core.image.ImageCallback;
@@ -60,20 +69,36 @@ public class CropBorderFragment extends Fragment {
     private static final int MAX_IGNORE_PERCENT = 30;
     private static final long DETECT_DEBOUNCE_MS = 60L;
 
+    /** Last-used parameters, restored the next time the screen opens. */
+    private static final String PREFS_NAME = "crop_border_prefs";
+    private static final String KEY_DELETE_ORIGINAL = "delete_original";
+    private static final String KEY_IGNORE_TOP = "ignore_top";
+    private static final String KEY_IGNORE_BOTTOM = "ignore_bottom";
+    private static final String KEY_THRESHOLD = "threshold";
+    private static final String KEY_NOISE = "noise";
+
     private FragmentCropBorderBinding binding;
 
     private File selectedFile;
+    /** The document the user picked; kept so it can be deleted after a save. */
+    @Nullable
+    private Uri selectedUri;
     private Bitmap previewBitmap;
     private int originalWidth;
     private int originalHeight;
+
+    private SharedPreferences prefs;
+    /** Guards the switch listener while the value is set programmatically. */
+    private boolean suppressSwitchCallback;
+    /** Uri handed to the system trash dialog; null when no trash request is open. */
+    @Nullable
+    private Uri pendingTrashUri;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable detectTask = this::runDetection;
     /** Guards against a stale detection result landing after a newer request. */
     private int detectToken;
-
-    private boolean advancedExpanded;
 
     private final ActivityResultLauncher<Intent> imagePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -82,6 +107,18 @@ public class CropBorderFragment extends Fragment {
                     handleSelectedImage(result.getData().getData());
                 }
             });
+
+    /** Result of the system "move to trash" confirmation, API 30+. */
+    private final ActivityResultLauncher<IntentSenderRequest> trashLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(),
+                    result -> {
+                        boolean trashed = result.getResultCode() == Activity.RESULT_OK
+                                && pendingTrashUri != null;
+                        pendingTrashUri = null;
+                        toast(getString(trashed
+                                ? R.string.crop_border_trashed_suffix
+                                : R.string.crop_border_delete_cancelled_suffix));
+                    });
 
     private final ActivityResultLauncher<Intent> storagePermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -124,8 +161,6 @@ public class CropBorderFragment extends Fragment {
         binding.btnCrop.setOnClickListener(v -> performCrop());
         binding.btnReset.setOnClickListener(v -> resetToDefaults());
 
-        binding.rowAdvancedToggle.setOnClickListener(v -> toggleAdvanced());
-
         binding.cropPreview.setOnIgnoreLineChangeListener(new CropPreviewView.OnIgnoreLineChangeListener() {
             @Override
             public void onIgnoreLineDragging(int topInset, int bottomInset) {
@@ -163,7 +198,9 @@ public class CropBorderFragment extends Fragment {
             scheduleDetect(DETECT_DEBOUNCE_MS);
         });
 
-        showDefaultLabels();
+        prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        setUpDeleteOriginalSwitch();
+        loadSettings();
     }
 
     // -------------------------------------------------------------------------
@@ -174,6 +211,9 @@ public class CropBorderFragment extends Fragment {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // Needed so the optional "delete original" step can actually remove the
+        // document from providers that honour a write grant.
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         imagePickerLauncher.launch(intent);
     }
 
@@ -202,6 +242,7 @@ public class CropBorderFragment extends Fragment {
         }
 
         selectedFile = cached;
+        selectedUri = uri;
         originalWidth = boundsOnly.outWidth;
         originalHeight = boundsOnly.outHeight;
         previewBitmap = decoded;
@@ -211,8 +252,8 @@ public class CropBorderFragment extends Fragment {
         binding.btnSelectImage.setText(R.string.crop_border_reselect);
         binding.btnCrop.setEnabled(true);
 
-        // Give the user a usable starting point without any manual fiddling.
-        resetToDefaults();
+        // Reuse the parameters from last time; auto-detect only on a first run.
+        applyStoredParameters();
     }
 
     /** Decodes a down-scaled copy of {@code file} for display and live detection. */
@@ -311,20 +352,125 @@ public class CropBorderFragment extends Fragment {
                 Math.round(bottomPx * 100f / height), bottomPx));
     }
 
-    private void showDefaultLabels() {
-        binding.tvIgnoreTopValue.setText(getString(R.string.crop_border_value_percent,
-                DEFAULT_IGNORE_PERCENT, 0));
-        binding.tvIgnoreBottomValue.setText(getString(R.string.crop_border_value_percent, 0, 0));
-        binding.tvThresholdValue.setText(
-                getString(R.string.crop_border_value_plain, DEFAULT_THRESHOLD));
-        binding.tvNoiseValue.setText(
-                getString(R.string.crop_border_value_percent_only, DEFAULT_NOISE_PERCENT));
+    // -------------------------------------------------------------------------
+    // Persisted settings
+    // -------------------------------------------------------------------------
+
+    private void setUpDeleteOriginalSwitch() {
+        binding.rowDeleteOriginal.setOnClickListener(v ->
+                binding.switchDeleteOriginal.toggle());
+        binding.switchDeleteOriginal.setOnCheckedChangeListener((button, checked) -> {
+            if (suppressSwitchCallback) {
+                return;
+            }
+            if (checked) {
+                confirmEnableDeleteOriginal();
+            } else {
+                // Switching it off is harmless, so it is stored right away -
+                // otherwise the next visit would show a state the user turned off.
+                saveSettings();
+            }
+        });
     }
 
-    private void toggleAdvanced() {
-        advancedExpanded = !advancedExpanded;
-        binding.layoutAdvanced.setVisibility(advancedExpanded ? View.VISIBLE : View.GONE);
-        binding.ivAdvancedArrow.setRotation(advancedExpanded ? 180f : 0f);
+    /**
+     * Restores the last-used parameters. Runs before any image is picked, so the
+     * sliders already show what the user left behind last time.
+     */
+    private void loadSettings() {
+        setSliderValue(binding.sliderIgnoreTop,
+                prefs.getInt(KEY_IGNORE_TOP, DEFAULT_IGNORE_PERCENT));
+        setSliderValue(binding.sliderIgnoreBottom,
+                prefs.getInt(KEY_IGNORE_BOTTOM, 0));
+        setSliderValue(binding.sliderThreshold,
+                prefs.getInt(KEY_THRESHOLD, DEFAULT_THRESHOLD));
+        setSliderValue(binding.sliderNoise,
+                prefs.getInt(KEY_NOISE, DEFAULT_NOISE_PERCENT));
+
+        suppressSwitchCallback = true;
+        binding.switchDeleteOriginal.setChecked(
+                prefs.getBoolean(KEY_DELETE_ORIGINAL, false));
+        suppressSwitchCallback = false;
+
+        updateValueLabels();
+    }
+
+    /** Remembers the current parameters; called after a successful save. */
+    private void saveSettings() {
+        if (prefs == null) {
+            return;
+        }
+        prefs.edit()
+                .putBoolean(KEY_DELETE_ORIGINAL, binding.switchDeleteOriginal.isChecked())
+                .putInt(KEY_IGNORE_TOP, Math.round(binding.sliderIgnoreTop.getValue()))
+                .putInt(KEY_IGNORE_BOTTOM, Math.round(binding.sliderIgnoreBottom.getValue()))
+                .putInt(KEY_THRESHOLD, Math.round(binding.sliderThreshold.getValue()))
+                .putInt(KEY_NOISE, Math.round(binding.sliderNoise.getValue()))
+                .apply();
+    }
+
+    private boolean hasStoredParameters() {
+        return prefs != null && prefs.contains(KEY_IGNORE_TOP);
+    }
+
+    /** Places a slider on a legal step, so {@code setValue} never throws. */
+    private static void setSliderValue(
+            com.google.android.material.slider.Slider slider, int value) {
+        float from = slider.getValueFrom();
+        float to = slider.getValueTo();
+        float step = slider.getStepSize();
+        float snapped = from + Math.round((value - from) / step) * step;
+        slider.setValue(Math.max(from, Math.min(to, snapped)));
+    }
+
+    /** Refreshes the four value labels; pixel counts stay 0 while nothing is loaded. */
+    private void updateValueLabels() {
+        int height = previewBitmap == null ? 0 : previewBitmap.getHeight();
+        int topPercent = Math.round(binding.sliderIgnoreTop.getValue());
+        int bottomPercent = Math.round(binding.sliderIgnoreBottom.getValue());
+
+        binding.tvIgnoreTopValue.setText(getString(R.string.crop_border_value_percent,
+                topPercent, Math.round(height * topPercent / 100f)));
+        binding.tvIgnoreBottomValue.setText(getString(R.string.crop_border_value_percent,
+                bottomPercent, Math.round(height * bottomPercent / 100f)));
+        binding.tvThresholdValue.setText(getString(R.string.crop_border_value_plain,
+                Math.round(binding.sliderThreshold.getValue())));
+        binding.tvNoiseValue.setText(getString(R.string.crop_border_value_percent_only,
+                Math.round(binding.sliderNoise.getValue())));
+    }
+
+    /**
+     * Applies the remembered bands to a freshly loaded image. Auto-detection runs
+     * only on the very first use: once the user has tuned the bands, that tuning
+     * is what should come back.
+     */
+    private void applyStoredParameters() {
+        if (!hasStoredParameters() || previewBitmap == null) {
+            resetToDefaults();
+            return;
+        }
+        int height = previewBitmap.getHeight();
+        applyInsets(
+                Math.round(height * binding.sliderIgnoreTop.getValue() / 100f),
+                Math.round(height * binding.sliderIgnoreBottom.getValue() / 100f));
+    }
+
+    /** Deleting the source is irreversible, so switching it on needs a heads-up. */
+    private void confirmEnableDeleteOriginal() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.crop_border_delete_confirm_title)
+                .setMessage(R.string.crop_border_delete_confirm_message)
+                .setNegativeButton(R.string.cancel, (dialog, which) -> revertDeleteSwitch())
+                .setOnCancelListener(dialog -> revertDeleteSwitch())
+                .setPositiveButton(R.string.crop_border_delete_confirm_action,
+                        (dialog, which) -> saveSettings())
+                .show();
+    }
+
+    private void revertDeleteSwitch() {
+        suppressSwitchCallback = true;
+        binding.switchDeleteOriginal.setChecked(false);
+        suppressSwitchCallback = false;
     }
 
     // -------------------------------------------------------------------------
@@ -485,8 +631,25 @@ public class CropBorderFragment extends Fragment {
                             toast(getString(R.string.error));
                             return;
                         }
-                        toast(getString(R.string.crop_border_saved,
-                                outputFiles.get(0).getAbsolutePath()));
+                        File saved = outputFiles.get(0);
+                        // Without this the file sits on disk but stays invisible to
+                        // gallery / WeChat / the SAF picker, which all read MediaStore.
+                        StorageHelper.publishToMediaStore(requireContext(), outputFiles);
+                        // Keep the bands and the switch for the next image.
+                        saveSettings();
+
+                        final Uri sourceUri = selectedUri;
+                        final boolean deleteRequested =
+                                binding.switchDeleteOriginal.isChecked();
+
+                        toast(getString(R.string.crop_border_saved, displayPath(saved)));
+                        clearSelection();
+
+                        // Runs last: on API 30+ this opens the system trash dialog,
+                        // so the toast above must already be on screen.
+                        if (deleteRequested) {
+                            deleteSourceImage(sourceUri);
+                        }
                     }
 
                     @Override
@@ -515,6 +678,98 @@ public class CropBorderFragment extends Fragment {
     }
 
     // -------------------------------------------------------------------------
+    // Post-save housekeeping
+    // -------------------------------------------------------------------------
+
+    /**
+     * Removes the picked document with the safest mechanism the platform offers.
+     *
+     * <p>On Android 11+ a MediaStore image is sent to the system trash
+     * ({@link MediaStore#createTrashRequest}), where it stays recoverable for
+     * about 30 days. That path is asynchronous and shows a system confirmation
+     * dialog, because the image usually belongs to another app. Everything else
+     * - SAF documents and Android 10 and below - has no trash API and is deleted
+     * outright.</p>
+     */
+    private void deleteSourceImage(@Nullable Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isMediaStoreUri(uri)) {
+            try {
+                PendingIntent request = MediaStore.createTrashRequest(
+                        requireContext().getContentResolver(),
+                        Collections.singletonList(uri), true);
+                pendingTrashUri = uri;
+                trashLauncher.launch(
+                        new IntentSenderRequest.Builder(request.getIntentSender()).build());
+                return;
+            } catch (Exception ignored) {
+                // This item cannot be trashed; fall through to a real delete.
+            }
+        }
+        toast(getString(deletePermanently(uri)
+                ? R.string.crop_border_deleted_suffix
+                : R.string.crop_border_delete_failed_suffix));
+    }
+
+    /** Irreversible delete, used where no trash API exists. */
+    private boolean deletePermanently(Uri uri) {
+        ContentResolver resolver = requireContext().getContentResolver();
+        try {
+            if (DocumentsContract.isDocumentUri(requireContext(), uri)) {
+                return DocumentsContract.deleteDocument(resolver, uri);
+            }
+            return resolver.delete(uri, null, null) > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Trash only accepts {@code content://media/...} URIs. */
+    private static boolean isMediaStoreUri(Uri uri) {
+        return ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
+                && MediaStore.AUTHORITY.equals(uri.getAuthority());
+    }
+
+    /** Empties the preview so the next image can be picked right away. */
+    private void clearSelection() {
+        if (binding == null) {
+            return;
+        }
+        if (selectedFile != null) {
+            // The cache copy is only a working file for the cropper.
+            //noinspection ResultOfMethodCallIgnored
+            selectedFile.delete();
+        }
+        selectedFile = null;
+        selectedUri = null;
+        previewBitmap = null;
+        originalWidth = 0;
+        originalHeight = 0;
+        // Invalidate any detection that is still in flight.
+        detectToken++;
+
+        binding.cropPreview.setBitmap(null);
+        binding.cropPreview.setContentBounds(null);
+        binding.tvPreviewHint.setVisibility(View.VISIBLE);
+        binding.btnSelectImage.setText(R.string.select_images);
+        binding.btnCrop.setEnabled(false);
+        binding.tvSizeInfo.setText("");
+        binding.tvTrimInfo.setText("");
+        updateValueLabels();
+    }
+
+    /** Path shown in the toast, relative to the shared storage root. */
+    private String displayPath(File file) {
+        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
+        String absolute = file.getAbsolutePath();
+        return absolute.startsWith(root + File.separator)
+                ? absolute.substring(root.length() + 1)
+                : absolute;
+    }
+
+    // -------------------------------------------------------------------------
     // Lifecycle
     // -------------------------------------------------------------------------
 
@@ -522,7 +777,8 @@ public class CropBorderFragment extends Fragment {
         if (!isAdded()) {
             return;
         }
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        int duration = message.indexOf('\n') >= 0 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT;
+        Toast.makeText(requireContext(), message, duration).show();
     }
 
     private static int clamp(int value, int min, int max) {

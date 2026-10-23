@@ -13,5 +13,21 @@
         <item name="colorOnSurface">@color/on_surface</item>
         <item name="colorError">@color/error</item>
         <item name="colorOnError">@color/on_error</item>
+
+        <!--
+          Neutral surface roles. The app only overrides the accent colours, so
+          dialogs/menus otherwise inherit Material's lavender surfaces
+          (colorSurfaceContainerHigh) and purple-grey secondary text. Pointing
+          them at the same white/grey family keeps popups consistent with the
+          blue app bar and the white page background.
+        -->
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
+        <item name="colorSurfaceContainerHigh">@color/surface</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorOutlineVariant">@color/outline_variant</item>
+        <item name="colorSecondaryContainer">@color/secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
     </style>
 </resources>

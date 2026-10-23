@@ -1,5 +1,6 @@
 package com.tools.cnc.ui.archive;
 
+import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.ItemFileBinding;
 import com.tools.cnc.util.FileUtils;
@@ -116,6 +118,18 @@ public class FileAdapter extends ListAdapter<FileItem, FileAdapter.ViewHolder> {
 
         void bind(FileItem item) {
             binding.tvFileName.setText(item.getName());
+
+            // Selected rows get the tinted fill from bg_file_item plus a stronger
+            // label, so the choice stays readable for users who cannot tell the
+            // two background shades apart.
+            final boolean selected = item.isSelected();
+            // Theme attributes live in the library R classes; this module declares no
+            // attrs of its own, so com.tools.cnc.R has no R.attr.
+            binding.tvFileName.setTextColor(MaterialColors.getColor(binding.tvFileName,
+                    selected ? com.google.android.material.R.attr.colorPrimary
+                            : com.google.android.material.R.attr.colorOnSurface));
+            binding.tvFileName.setTypeface(null,
+                    selected ? Typeface.BOLD : Typeface.NORMAL);
 
             final boolean isFolder = item.getType() == FileItem.FileType.FOLDER;
             switch (item.getType()) {

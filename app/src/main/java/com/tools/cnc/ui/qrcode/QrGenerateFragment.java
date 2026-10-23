@@ -183,6 +183,10 @@ public class QrGenerateFragment extends Fragment {
             }
             final boolean ok = success;
             final String path = outputFile.getAbsolutePath();
+            if (ok) {
+                // Make the PNG visible to gallery / WeChat without a manual rescan.
+                StorageHelper.publishToMediaStore(appContext, outputFile);
+            }
             mainHandler.post(() -> {
                 if (!isAdded()) {
                     return;

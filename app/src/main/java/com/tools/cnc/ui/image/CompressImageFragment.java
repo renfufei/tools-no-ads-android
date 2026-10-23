@@ -120,6 +120,7 @@ public class CompressImageFragment extends Fragment {
                     }
                     binding.tvSelectedCount.setText("压缩完成");
                     binding.btnStartCompress.setEnabled(true);
+                    StorageHelper.publishToMediaStore(requireContext(), outputFiles);
                     Toast.makeText(requireContext(), getString(R.string.success), Toast.LENGTH_SHORT).show();
                 });
             }

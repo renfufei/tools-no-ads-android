@@ -9,13 +9,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentArchiveBinding;
 import com.tools.cnc.databinding.ItemModuleCardBinding;
 import com.tools.cnc.util.PermissionHelper;
+import com.tools.cnc.util.ScreenUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,7 +54,8 @@ public class ArchiveFragment extends Fragment {
                         FilePickerViewModel.MODE_DECOMPRESS)
         );
 
-        binding.recyclerOptions.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.recyclerOptions.setLayoutManager(new GridLayoutManager(requireContext(),
+                ScreenUtils.columns(requireContext(), 1, 2)));
         binding.recyclerOptions.setAdapter(new OptionAdapter(options));
 
         if (!PermissionHelper.hasStoragePermission(requireContext())) {

@@ -15,13 +15,20 @@ import com.google.zxing.NotFoundException;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.Reader;
 import com.google.zxing.Result;
+import com.google.zxing.ResultPoint;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.common.GlobalHistogramBinarizer;
 import com.google.zxing.PlanarYUVLuminanceSource;
+import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * QR code decoder — pure engine, no Android UI dependencies.
@@ -32,6 +39,29 @@ import java.util.Map;
 public final class QRCodeDecoder {
 
     private static final int MAX_DECODE_DIMENSION = 1280;
+
+    /**
+     * One QR code found in a frame: the payload plus where it sits, so the UI can
+     * point at it when a frame contains several codes.
+     */
+    public static final class DetectedQr {
+
+        public final String text;
+
+        /** Bounding box in analysis-buffer pixels (not yet rotated to the display). */
+        public final float left;
+        public final float top;
+        public final float right;
+        public final float bottom;
+
+        public DetectedQr(String text, float left, float top, float right, float bottom) {
+            this.text = text;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+    }
 
     private QRCodeDecoder() {
     }
@@ -50,6 +80,88 @@ public final class QRCodeDecoder {
     public static String decodeLuminance(byte[] luminance, int width, int height) throws NotFoundException {
         return decodeWithRotations(
                 new PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false));
+    }
+
+    /**
+     * Finds <em>every</em> QR code in a camera frame and reports where each one is.
+     *
+     * <p>Used when a frame holds more than one code: the UI points at each code and
+     * lets the user choose instead of silently taking whichever the decoder hit
+     * first. The boxes are returned in buffer coordinates; rotating them to the
+     * display is the caller's job, since only the caller knows the sensor
+     * orientation and the preview's scale type.</p>
+     *
+     * @return the codes found, deduplicated by payload; empty when none was found
+     */
+    public static List<DetectedQr> decodeMultipleLuminance(byte[] luminance, int width, int height) {
+        LuminanceSource source =
+                new PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false);
+
+        Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
+        hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        hints.put(DecodeHintType.CHARACTER_SET, "UTF-8");
+
+        QRCodeMultiReader reader = new QRCodeMultiReader();
+        Result[] results = null;
+        for (int attempt = 0; attempt < 2 && results == null; attempt++) {
+            BinaryBitmap bitmap = new BinaryBitmap(attempt == 0
+                    ? new HybridBinarizer(source)
+                    : new GlobalHistogramBinarizer(source));
+            try {
+                results = reader.decodeMultiple(bitmap, hints);
+            } catch (Exception ignored) {
+                // Both binarizers failing means "nothing here"; the second pass is
+                // simply the low-contrast retry.
+            }
+        }
+        if (results == null || results.length == 0) {
+            return Collections.emptyList();
+        }
+
+        List<DetectedQr> found = new ArrayList<>(results.length);
+        Set<String> seen = new HashSet<>();
+        for (Result result : results) {
+            if (result == null || result.getText() == null
+                    || !seen.add(result.getText())) {
+                continue;
+            }
+            float left = Float.MAX_VALUE;
+            float top = Float.MAX_VALUE;
+            float right = -1;
+            float bottom = -1;
+            ResultPoint[] points = result.getResultPoints();
+            if (points != null) {
+                for (ResultPoint point : points) {
+                    if (point == null) {
+                        continue;
+                    }
+                    left = Math.min(left, point.getX());
+                    top = Math.min(top, point.getY());
+                    right = Math.max(right, point.getX());
+                    bottom = Math.max(bottom, point.getY());
+                }
+            }
+            if (right < 0) {
+                // No geometry reported: fall back to the whole frame so the caller
+                // can still list the code, just without a precise pointer.
+                left = 0;
+                top = 0;
+                right = width;
+                bottom = height;
+            } else {
+                // Result points are the finder-pattern centres, so the raw box only
+                // covers the middle of the symbol (roughly the three corner squares).
+                // Grow it to a printed-code size, clamped to the frame.
+                float padX = (right - left) * 0.28f;
+                float padY = (bottom - top) * 0.28f;
+                left = Math.max(0, left - padX);
+                top = Math.max(0, top - padY);
+                right = Math.min(width, right + padX);
+                bottom = Math.min(height, bottom + padY);
+            }
+            found.add(new DetectedQr(result.getText(), left, top, right, bottom));
+        }
+        return found;
     }
 
     /**

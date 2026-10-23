@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Dark counterpart of the file-picker selection tint. A light blue fill would
+      glare against a dark surface, so the row gets a deep blue instead; only the
+      colours that need a dark-theme value are overridden here, everything else
+      falls through to values/colors.xml.
+    -->
+    <color name="row_selected">#1E3A5F</color>
+    <color name="row_selected_stroke">#3E6FA8</color>
+</resources>

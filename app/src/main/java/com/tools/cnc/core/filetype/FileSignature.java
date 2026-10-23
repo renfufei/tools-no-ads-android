@@ -82,6 +82,11 @@ public class FileSignature {
 
         new FileSignature("25 50 44 46",               0, "application/pdf",  "PDF Document",  "pdf"),
 
+        // Legacy Office (.doc/.xls/.ppt) and other Microsoft compound files all share
+        // this header; ContainerRefiner resolves the exact flavour from the directory.
+        new FileSignature("D0 CF 11 E0 A1 B1 1A E1",   0, "application/x-ole-storage",
+                "OLE2 Compound Document", "ole"),
+
         // ── Archives ────────────────────────────────────────────────────────
 
         // ZIP (also base for DOCX/XLSX/PPTX/APK/JAR – kept as plain zip here)

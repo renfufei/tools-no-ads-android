@@ -6,6 +6,7 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -20,6 +21,7 @@ import com.tools.cnc.core.archive.ArchiveFormat;
 import com.tools.cnc.core.archive.ArchiveManager;
 import com.tools.cnc.databinding.FragmentDecompressBinding;
 import com.tools.cnc.util.FileUtils;
+import com.tools.cnc.util.ScreenUtils;
 import com.tools.cnc.util.StorageHelper;
 
 import java.io.File;
@@ -79,6 +81,8 @@ public class DecompressFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         viewModel = new ViewModelProvider(this).get(DecompressViewModel.class);
+
+        applyResponsiveLayout();
 
         Bundle args = getArguments();
         String path = args == null ? null : args.getString(ARG_ARCHIVE_PATH);
@@ -140,6 +144,33 @@ public class DecompressFragment extends Fragment {
     /** Default output folder name: the archive name without its extension. */
     private String defaultFolderName() {
         return FileUtils.getNameWithoutExtension(archiveFile.getName());
+    }
+
+    /**
+     * Landscape: form on the left, primary action in a right-hand rail. The form plus a
+     * bottom bar does not fit the short landscape viewport.
+     */
+    private void applyResponsiveLayout() {
+        if (!ScreenUtils.isLandscape(requireContext())) {
+            return;
+        }
+        binding.getRoot().setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout.LayoutParams bodyParams =
+                (LinearLayout.LayoutParams) binding.paneBody.getLayoutParams();
+        bodyParams.width = 0;
+        bodyParams.height = LinearLayout.LayoutParams.MATCH_PARENT;
+        bodyParams.weight = 1f;
+        binding.paneBody.setLayoutParams(bodyParams);
+
+        LinearLayout.LayoutParams actionParams =
+                (LinearLayout.LayoutParams) binding.paneAction.getLayoutParams();
+        actionParams.width = getResources().getDimensionPixelSize(R.dimen.action_rail_width);
+        actionParams.height = LinearLayout.LayoutParams.MATCH_PARENT;
+        actionParams.weight = 0f;
+        actionParams.setMarginStart(
+                getResources().getDimensionPixelSize(R.dimen.page_padding));
+        binding.paneAction.setLayoutParams(actionParams);
     }
 
     private void openDirectoryPicker() {

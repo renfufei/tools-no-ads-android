@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.tools.cnc.R;
 import com.tools.cnc.core.archive.ArchiveCallback;
 import com.tools.cnc.databinding.FragmentCompressBinding;
+import com.tools.cnc.util.ScreenUtils;
 import com.tools.cnc.util.StorageHelper;
 
 import java.io.File;
@@ -57,6 +59,8 @@ public class CompressFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         viewModel = new ViewModelProvider(this).get(CompressViewModel.class);
+
+        applyResponsiveLayout();
 
         String savedDir = viewModel.getOutputDirPath();
         outputDir = savedDir != null ? new File(savedDir) : StorageHelper.getCompressOutputDir();
@@ -127,6 +131,34 @@ public class CompressFragment extends Fragment {
         binding.layoutPassword.setVisibility(
                 binding.switchPassword.isChecked() ? View.VISIBLE : View.GONE);
         updateOptionsSummary();
+    }
+
+    /**
+     * Landscape turns the page into two columns: the scrollable form on the left and the
+     * primary action in a right-hand rail. A form plus a bottom bar does not fit the
+     * short landscape viewport, and pinning the button to the side keeps it reachable.
+     */
+    private void applyResponsiveLayout() {
+        if (!ScreenUtils.isLandscape(requireContext())) {
+            return;
+        }
+        binding.getRoot().setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout.LayoutParams bodyParams =
+                (LinearLayout.LayoutParams) binding.paneBody.getLayoutParams();
+        bodyParams.width = 0;
+        bodyParams.height = LinearLayout.LayoutParams.MATCH_PARENT;
+        bodyParams.weight = 1f;
+        binding.paneBody.setLayoutParams(bodyParams);
+
+        LinearLayout.LayoutParams actionParams =
+                (LinearLayout.LayoutParams) binding.paneAction.getLayoutParams();
+        actionParams.width = getResources().getDimensionPixelSize(R.dimen.action_rail_width);
+        actionParams.height = LinearLayout.LayoutParams.MATCH_PARENT;
+        actionParams.weight = 0f;
+        actionParams.setMarginStart(
+                getResources().getDimensionPixelSize(R.dimen.page_padding));
+        binding.paneAction.setLayoutParams(actionParams);
     }
 
     // -------------------------------------------------------------------------

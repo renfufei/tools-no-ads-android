@@ -3,6 +3,15 @@ package com.tools.cnc.ui.archive;
 import java.io.File;
 import java.util.Objects;
 
+/**
+ * One row of the file picker.
+ *
+ * <p>Instances are <b>immutable</b>. {@link #withSelected(boolean)} returns a copy
+ * instead of flipping a field, because the picker's adapter is a {@code ListAdapter}:
+ * its DiffUtil compares the old and the new list item, and mutating a shared object
+ * in place makes both sides identical, so the row is never re-bound and the selection
+ * highlight never shows up.</p>
+ */
 public class FileItem {
     public enum FileType {
         FOLDER, ZIP, RAR, OTHER
@@ -10,12 +19,16 @@ public class FileItem {
 
     private final File file;
     private final FileType type;
-    private boolean selected;
+    private final boolean selected;
 
     public FileItem(File file) {
+        this(file, determineType(file), false);
+    }
+
+    private FileItem(File file, FileType type, boolean selected) {
         this.file = file;
-        this.type = determineType(file);
-        this.selected = false;
+        this.type = type;
+        this.selected = selected;
     }
 
     private static FileType determineType(File file) {
@@ -32,7 +45,11 @@ public class FileItem {
     public long getSize() { return file.length(); }
     public long getLastModified() { return file.lastModified(); }
     public boolean isSelected() { return selected; }
-    public void setSelected(boolean selected) { this.selected = selected; }
+
+    /** Returns a copy carrying the given selection flag; this instance is untouched. */
+    public FileItem withSelected(boolean value) {
+        return this.selected == value ? this : new FileItem(file, type, value);
+    }
 
     public boolean isArchive() {
         return type == FileType.ZIP || type == FileType.RAR;
