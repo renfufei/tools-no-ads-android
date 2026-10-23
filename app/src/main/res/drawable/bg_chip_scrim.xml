@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dark scrim pill for the floating chips that sit on top of the preview image.
+  A fixed translucent black works over any photo, in both light and dark themes.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#B3000000" />
+    <corners android:radius="14dp" />
+</shape>

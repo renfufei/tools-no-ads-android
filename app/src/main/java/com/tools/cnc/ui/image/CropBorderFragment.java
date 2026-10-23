@@ -90,6 +90,8 @@ public class CropBorderFragment extends Fragment {
     private SharedPreferences prefs;
     /** Guards the switch listener while the value is set programmatically. */
     private boolean suppressSwitchCallback;
+    /** True while a crop is running; the image chips are locked meanwhile. */
+    private boolean cropping;
     /** Uri handed to the system trash dialog; null when no trash request is open. */
     @Nullable
     private Uri pendingTrashUri;
@@ -150,7 +152,9 @@ public class CropBorderFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        binding.btnSelectImage.setOnClickListener(v -> openImagePicker());
+        binding.previewContainer.setOnClickListener(v -> openImagePicker());
+        binding.btnChangeImage.setOnClickListener(v -> openImagePicker());
+        binding.btnClearImage.setOnClickListener(v -> clearSelection());
         binding.btnAutoDetect.setOnClickListener(v -> {
             if (previewBitmap == null) {
                 toast(getString(R.string.crop_border_no_image));
@@ -248,8 +252,7 @@ public class CropBorderFragment extends Fragment {
         previewBitmap = decoded;
 
         binding.cropPreview.setBitmap(previewBitmap);
-        binding.tvPreviewHint.setVisibility(View.GONE);
-        binding.btnSelectImage.setText(R.string.crop_border_reselect);
+        setEmptyState(false);
         binding.btnCrop.setEnabled(true);
 
         // Reuse the parameters from last time; auto-detect only on a first run.
@@ -533,12 +536,21 @@ public class CropBorderFragment extends Fragment {
                 trimTop, trimBottom, trimLeft, trimRight));
     }
 
+    /**
+     * Restores the default parameters. Re-detect only when an image is loaded;
+     * without one this still puts the sliders back and remembers that.
+     */
     private void resetToDefaults() {
-        if (previewBitmap == null) {
-            return;
-        }
         binding.sliderThreshold.setValue(DEFAULT_THRESHOLD);
         binding.sliderNoise.setValue(DEFAULT_NOISE_PERCENT);
+        binding.sliderIgnoreTop.setValue(DEFAULT_IGNORE_PERCENT);
+        binding.sliderIgnoreBottom.setValue(0);
+        saveSettings();
+
+        if (previewBitmap == null) {
+            updateValueLabels();
+            return;
+        }
         runAutoDetect();
     }
 
@@ -612,6 +624,7 @@ public class CropBorderFragment extends Fragment {
 
         binding.btnCrop.setEnabled(false);
         binding.btnCrop.setText(R.string.crop_border_cropping);
+        setBusy(true);
 
         new BorderCropper().cropBatch(Collections.singletonList(selectedFile), outputDir,
                 cropOptions, new ImageCallback() {
@@ -626,6 +639,7 @@ public class CropBorderFragment extends Fragment {
                         }
                         binding.btnCrop.setEnabled(true);
                         binding.btnCrop.setText(R.string.crop_border_save);
+                        setBusy(false);
 
                         if (outputFiles.isEmpty()) {
                             toast(getString(R.string.error));
@@ -659,6 +673,7 @@ public class CropBorderFragment extends Fragment {
                         }
                         binding.btnCrop.setEnabled(true);
                         binding.btnCrop.setText(R.string.crop_border_save);
+                        setBusy(false);
                         toast(message);
                     }
                 });
@@ -734,7 +749,7 @@ public class CropBorderFragment extends Fragment {
 
     /** Empties the preview so the next image can be picked right away. */
     private void clearSelection() {
-        if (binding == null) {
+        if (binding == null || cropping) {
             return;
         }
         if (selectedFile != null) {
@@ -752,12 +767,45 @@ public class CropBorderFragment extends Fragment {
 
         binding.cropPreview.setBitmap(null);
         binding.cropPreview.setContentBounds(null);
-        binding.tvPreviewHint.setVisibility(View.VISIBLE);
-        binding.btnSelectImage.setText(R.string.select_images);
         binding.btnCrop.setEnabled(false);
         binding.tvSizeInfo.setText("");
         binding.tvTrimInfo.setText("");
+        setEmptyState(true);
         updateValueLabels();
+    }
+
+    /**
+     * Switches between the onboarding state (empty panel, tap to pick) and the
+     * editing state (image + parameters).
+     *
+     * <p>The empty panel is the tap target while nothing is loaded. Once an image
+     * is in place that tap target is switched off, because the preview itself
+     * belongs to the two draggable ignore lines; changing the image then goes
+     * through the floating chips instead.</p>
+     */
+    private void setEmptyState(boolean empty) {
+        if (binding == null) {
+            return;
+        }
+        binding.emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
+        binding.previewActions.setVisibility(empty ? View.GONE : View.VISIBLE);
+        binding.paramGroup.setVisibility(empty ? View.GONE : View.VISIBLE);
+        binding.previewContainer.setClickable(empty);
+        if (empty) {
+            binding.btnCrop.setEnabled(false);
+        }
+    }
+
+    /** Blocks the image chips and the band actions while a crop is running. */
+    private void setBusy(boolean busy) {
+        if (binding == null) {
+            return;
+        }
+        cropping = busy;
+        binding.btnChangeImage.setEnabled(!busy);
+        binding.btnClearImage.setEnabled(!busy);
+        binding.btnAutoDetect.setEnabled(!busy);
+        binding.btnReset.setEnabled(!busy);
     }
 
     /** Path shown in the toast, relative to the shared storage root. */

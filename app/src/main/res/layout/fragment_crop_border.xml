@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Two-part shell: the body scrolls, the reset/save row stays pinned to the bottom.
-  Previously every control lived in one long ScrollView, so on a phone the save
-  button sat below the fold and had to be hunted for.
+  Two-part shell: the body scrolls, the save button stays pinned to the bottom.
+
+  Picking an image no longer has a dedicated button. The preview panel *is* the
+  picker: empty it shows an icon, a title and a tap hint, and tapping anywhere
+  picks a file. Once an image is loaded, two floating chips sit on the top-right
+  corner (replace / clear) so taps on the image itself stay free for dragging
+  the ignore lines.
 -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -28,298 +32,395 @@
             android:paddingEnd="16dp"
             android:paddingBottom="12dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_select_image"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/select_images" />
-
             <FrameLayout
+                android:id="@+id/preview_container"
                 android:layout_width="match_parent"
                 android:layout_height="248dp"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_preview_panel">
+                android:background="@drawable/bg_preview_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="8dp">
 
                 <com.tools.cnc.ui.image.CropPreviewView
                     android:id="@+id/crop_preview"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
-                <TextView
-                    android:id="@+id/tv_preview_hint"
-                    android:layout_width="wrap_content"
+                <!-- First-run state: without this the panel was just a grey box. -->
+                <LinearLayout
+                    android:id="@+id/empty_state"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:alpha="0.6"
-                    android:text="@string/crop_border_hint"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp" />
-            </FrameLayout>
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_info_panel"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tv_size_info"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tv_trim_info"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:alpha="0.7"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <!--
-              "识别边框" (auto-detect) plus the two ignore bands used to be three
-              separate blocks; they all describe the same thing, so they now share
-              one card and the button turns into a compact text action.
-            -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_info_panel"
-                android:orientation="vertical"
-                android:paddingStart="12dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="4dp"
-                android:paddingBottom="4dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="40dp"
-                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:alpha="0.45"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_image" />
 
                     <TextView
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/crop_border_group_band"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/crop_border_empty_title"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="14sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_auto_detect"
-                        style="@style/Widget.Material3.Button.TextButton"
+                    <TextView
+                        android:id="@+id/tv_preview_hint"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:minHeight="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:alpha="0.6"
+                        android:gravity="center"
+                        android:text="@string/crop_border_hint"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Floating chips; only shown once an image is loaded. -->
+                <LinearLayout
+                    android:id="@+id/preview_actions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/btn_change_image"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:background="@drawable/bg_chip_scrim"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
+                        android:gravity="center"
                         android:paddingStart="10dp"
                         android:paddingEnd="10dp"
-                        android:text="@string/crop_border_auto_detect"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="72dp"
-                        android:layout_height="wrap_content"
-                        android:text="@string/crop_border_ignore_top"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/slider_ignore_top"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:stepSize="1"
-                        android:value="3"
-                        android:valueFrom="0"
-                        android:valueTo="30"
-                        app:labelBehavior="gone" />
-
-                    <TextView
-                        android:id="@+id/tv_ignore_top_value"
-                        android:layout_width="88dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="?attr/colorPrimary"
+                        android:text="@string/crop_border_change"
+                        android:textColor="@android:color/white"
                         android:textSize="12sp" />
+
+                    <ImageView
+                        android:id="@+id/btn_clear_image"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip_scrim"
+                        android:clickable="true"
+                        android:contentDescription="@string/crop_border_clear_image"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_close"
+                        android:tint="@android:color/white" />
                 </LinearLayout>
+            </FrameLayout>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="72dp"
-                        android:layout_height="wrap_content"
-                        android:text="@string/crop_border_ignore_bottom"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/slider_ignore_bottom"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:stepSize="1"
-                        android:value="0"
-                        android:valueFrom="0"
-                        android:valueTo="30"
-                        app:labelBehavior="gone" />
-
-                    <TextView
-                        android:id="@+id/tv_ignore_bottom_value"
-                        android:layout_width="88dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="?attr/colorPrimary"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </LinearLayout>
-
+            <!-- Everything below only makes sense with an image; hidden on first run. -->
             <LinearLayout
-                android:id="@+id/row_delete_original"
+                android:id="@+id/param_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
+                android:orientation="vertical"
+                android:visibility="gone">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_info_panel"
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
                     <TextView
+                        android:id="@+id/tv_size_info"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/crop_border_delete_original"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="14sp" />
 
                     <TextView
+                        android:id="@+id/tv_trim_info"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:alpha="0.6"
-                        android:text="@string/crop_border_delete_original_hint"
+                        android:layout_marginTop="4dp"
+                        android:alpha="0.7"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_delete_original"
-                    android:layout_width="wrap_content"
+                <!--
+                  "识别边框", "重置" and the two ignore bands all describe the same
+                  thing, so they share one card. The two actions are compact text
+                  buttons that sit right next to the title (left cluster); a spacer
+                  absorbs the rest so nothing hugs the right edge, where it read as
+                  detached from the card's subject.
+                -->
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:contentDescription="@string/crop_border_delete_original" />
-            </LinearLayout>
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_info_panel"
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="4dp">
 
-            <!-- Advanced parameters: only two of them, so no collapsing - just a rule and a label. -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="12dp"
-                android:background="?attr/colorOutlineVariant" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="40dp"
+                        android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:alpha="0.7"
-                android:text="@string/crop_border_advanced"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="12sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/crop_border_group_band"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_auto_detect"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="2dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/crop_border_auto_detect"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_reset"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/crop_border_reset"
+                            android:textSize="13sp" />
+
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="72dp"
+                            android:layout_height="wrap_content"
+                            android:text="@string/crop_border_ignore_top"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/slider_ignore_top"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:stepSize="1"
+                            android:value="3"
+                            android:valueFrom="0"
+                            android:valueTo="30"
+                            app:labelBehavior="gone" />
+
+                        <TextView
+                            android:id="@+id/tv_ignore_top_value"
+                            android:layout_width="88dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="72dp"
+                            android:layout_height="wrap_content"
+                            android:text="@string/crop_border_ignore_bottom"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/slider_ignore_bottom"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:stepSize="1"
+                            android:value="0"
+                            android:valueFrom="0"
+                            android:valueTo="30"
+                            app:labelBehavior="gone" />
+
+                        <TextView
+                            android:id="@+id/tv_ignore_bottom_value"
+                            android:layout_width="88dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_delete_original"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/crop_border_delete_original"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:alpha="0.6"
+                            android:text="@string/crop_border_delete_original_hint"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_delete_original"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/crop_border_delete_original" />
+                </LinearLayout>
+
+                <!-- Advanced parameters: only two of them, so no collapsing - just a rule and a label. -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:background="?attr/colorOutlineVariant" />
 
                 <TextView
-                    android:layout_width="72dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/crop_border_threshold"
+                    android:layout_marginTop="12dp"
+                    android:alpha="0.7"
+                    android:text="@string/crop_border_advanced"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/slider_threshold"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:stepSize="5"
-                    android:value="30"
-                    android:valueFrom="0"
-                    android:valueTo="80"
-                    app:labelBehavior="gone" />
-
-                <TextView
-                    android:id="@+id/tv_threshold_value"
-                    android:layout_width="88dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textColor="?attr/colorPrimary"
                     android:textSize="12sp" />
-            </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="72dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/crop_border_noise"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/slider_noise"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:stepSize="1"
-                    android:value="1"
-                    android:valueFrom="0"
-                    android:valueTo="5"
-                    app:labelBehavior="gone" />
+                    <TextView
+                        android:layout_width="72dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/crop_border_threshold"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="13sp" />
 
-                <TextView
-                    android:id="@+id/tv_noise_value"
-                    android:layout_width="88dp"
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/slider_threshold"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:stepSize="5"
+                        android:value="30"
+                        android:valueFrom="0"
+                        android:valueTo="80"
+                        app:labelBehavior="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_threshold_value"
+                        android:layout_width="88dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="12sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="72dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/crop_border_noise"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/slider_noise"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:stepSize="1"
+                        android:value="1"
+                        android:valueFrom="0"
+                        android:valueTo="5"
+                        app:labelBehavior="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_noise_value"
+                        android:layout_width="88dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
@@ -339,22 +440,9 @@
         android:paddingBottom="8dp">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_reset"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minHeight="0dp"
-            android:text="@string/crop_border_reset" />
-
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_crop"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
             android:enabled="false"
             android:insetTop="0dp"
             android:insetBottom="0dp"

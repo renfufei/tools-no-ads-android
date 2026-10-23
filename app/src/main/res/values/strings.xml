@@ -161,8 +161,10 @@
     <string name="qr_storage_permission_msg">需要存储权限才能保存二维码图片</string>
 
     <!-- Crop black border -->
-    <string name="crop_border_hint">选择一张图片开始</string>
-    <string name="crop_border_reselect">重新选择图片</string>
+    <string name="crop_border_empty_title">还没有选择图片</string>
+    <string name="crop_border_hint">点按此处，从相册或文件中选择一张图片</string>
+    <string name="crop_border_change">更换图片</string>
+    <string name="crop_border_clear_image">移除所选图片</string>
     <string name="crop_border_auto_detect">识别边框</string>
     <string name="crop_border_group_band">边框范围</string>
     <string name="crop_border_ignore_top">顶部忽略</string>

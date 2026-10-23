@@ -270,7 +270,9 @@ public class CropPreviewView extends View {
         float boxWidth = textWidth + labelPadding * 2f;
         float boxHeight = labelPaint.getTextSize() + labelPadding * 1.6f;
 
-        float boxLeft = dst.right - boxWidth;
+        // Centred on the image rather than pinned to the right edge: the top-right
+        // corner now hosts the floating replace / clear chips.
+        float boxLeft = dst.centerX() - boxWidth / 2f;
         float boxTop = isTop ? y - boxHeight - 4f * density : y + 4f * density;
 
         // Keep the chip inside the view even when the line hugs an edge.
@@ -282,6 +284,8 @@ public class CropPreviewView extends View {
         }
         if (boxLeft < dst.left) {
             boxLeft = dst.left;
+        } else if (boxLeft + boxWidth > dst.right) {
+            boxLeft = dst.right - boxWidth;
         }
 
         float radius = boxHeight / 2f;
