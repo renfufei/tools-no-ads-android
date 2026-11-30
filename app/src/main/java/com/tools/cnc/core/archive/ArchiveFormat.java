@@ -10,10 +10,11 @@ import java.util.Locale;
 /**
  * Sniffs the real container format of an archive from its leading bytes.
  *
- * <p>The file extension is not trustworthy (an {@code .rar} file may be RAR5),
- * so the format is detected before extraction starts and the right engine is
- * picked: RAR5 goes to {@link SevenZipHandler} (native 7-Zip), RAR4 to
- * {@link RarHandler} (junrar), ZIP to {@link ZipHandler} (zip4j).</p>
+ * <p>The file extension is not trustworthy (an {@code .rar} file may be RAR5, a
+ * {@code .7z} copy may carry a wrong name), so the format is detected before
+ * extraction starts and the right engine is picked: RAR5 and 7z go to
+ * {@link SevenZipHandler} (native 7-Zip), RAR4 to {@link RarHandler} (junrar),
+ * ZIP to {@link ZipHandler} (zip4j).</p>
  */
 public final class ArchiveFormat {
 
@@ -23,6 +24,8 @@ public final class ArchiveFormat {
         RAR4,
         /** WinRAR 5.0+ default container, handled by the bundled 7-Zip engine. */
         RAR5,
+        /** 7-Zip's own container ({@code 37 7A BC AF 27 1C}), same native engine. */
+        SEVEN_ZIP,
         UNKNOWN
     }
 
@@ -31,6 +34,7 @@ public final class ArchiveFormat {
     private static final byte[] ZIP_SPANNED = {0x50, 0x4B, 0x07, 0x08};
     private static final byte[] RAR4_MARK = {0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00};
     private static final byte[] RAR5_MARK = {0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00};
+    private static final byte[] SEVEN_ZIP_MARK = {0x37, 0x7A, (byte) 0xBC, (byte) 0xAF, 0x27, 0x1C};
 
     private ArchiveFormat() {
     }
@@ -63,6 +67,9 @@ public final class ArchiveFormat {
         if (startsWith(actual, RAR4_MARK)) {
             return Kind.RAR4;
         }
+        if (startsWith(actual, SEVEN_ZIP_MARK)) {
+            return Kind.SEVEN_ZIP;
+        }
         return Kind.UNKNOWN;
     }
 
@@ -75,6 +82,8 @@ public final class ArchiveFormat {
                 return "RAR 4.x";
             case RAR5:
                 return "RAR 5.x";
+            case SEVEN_ZIP:
+                return "7Z";
             default:
                 return labelFromExtension(file);
         }
@@ -83,6 +92,20 @@ public final class ArchiveFormat {
     /** {@code true} when the file uses the RAR5 container (WinRAR 5.0+). */
     public static boolean isRar5(File file) {
         return probe(file) == Kind.RAR5;
+    }
+
+    /** {@code true} when the file is a 7-Zip archive. */
+    public static boolean isSevenZip(File file) {
+        return probe(file) == Kind.SEVEN_ZIP;
+    }
+
+    /**
+     * {@code true} when the container is only readable through the bundled
+     * 7-Zip engine (RAR5, 7z). Everything else has a dedicated handler.
+     */
+    public static boolean usesNativeEngine(File file) {
+        Kind kind = probe(file);
+        return kind == Kind.RAR5 || kind == Kind.SEVEN_ZIP;
     }
 
     private static String labelFromExtension(File file) {

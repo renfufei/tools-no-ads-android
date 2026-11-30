@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentQrToolsBinding;
 import com.tools.cnc.databinding.ItemModuleCardBinding;
-import com.tools.cnc.ui.home.ModuleItem;
+import com.tools.cnc.ui.common.ModuleItem;
 import com.tools.cnc.util.ScreenUtils;
 
 import java.util.Arrays;

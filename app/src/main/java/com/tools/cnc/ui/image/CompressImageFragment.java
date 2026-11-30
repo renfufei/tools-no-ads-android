@@ -28,6 +28,9 @@ import java.util.List;
 
 public class CompressImageFragment extends Fragment {
 
+    /** Optional image to pre-select, used when another screen opened this tool. */
+    public static final String ARG_IMAGE_PATH = "image_path";
+
     private FragmentCompressImageBinding binding;
     private ImageAdapter adapter;
     private List<File> selectedFiles = new ArrayList<>();
@@ -57,6 +60,26 @@ public class CompressImageFragment extends Fragment {
 
         binding.btnSelectImages.setOnClickListener(v -> openImagePicker());
         binding.btnStartCompress.setOnClickListener(v -> startCompress());
+
+        applyPresetImage();
+    }
+
+    /** Pre-selects the picture a caller passed in, so no picking step is needed. */
+    private void applyPresetImage() {
+        Bundle args = getArguments();
+        String path = args == null ? null : args.getString(ARG_IMAGE_PATH);
+        if (path == null) {
+            return;
+        }
+        File preset = new File(path);
+        if (!preset.isFile()) {
+            return;
+        }
+        selectedFiles.clear();
+        selectedFiles.add(preset);
+        adapter.setItems(selectedFiles);
+        binding.tvSelectedCount.setText(getString(R.string.image_selected_count, 1));
+        binding.btnStartCompress.setEnabled(true);
     }
 
     private void openImagePicker() {
@@ -80,7 +103,7 @@ public class CompressImageFragment extends Fragment {
         }
 
         adapter.setItems(selectedFiles);
-        binding.tvSelectedCount.setText(selectedFiles.size() + " 张图片已选择");
+        binding.tvSelectedCount.setText(getString(R.string.image_selected_count, selectedFiles.size()));
         binding.btnStartCompress.setEnabled(!selectedFiles.isEmpty());
     }
 

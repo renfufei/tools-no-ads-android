@@ -8,4 +8,6 @@
     <dimen name="action_rail_width">176dp</dimen>
     <!-- QR viewfinder box. -->
     <dimen name="qr_viewfinder_size">260dp</dimen>
+    <!-- Preview area on the "opened image" landing page. -->
+    <dimen name="image_preview_height">320dp</dimen>
 </resources>

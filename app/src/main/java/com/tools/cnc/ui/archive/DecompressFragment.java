@@ -17,6 +17,7 @@ import androidx.navigation.Navigation;
 
 import com.tools.cnc.R;
 import com.tools.cnc.core.archive.ArchiveCallback;
+import com.tools.cnc.core.archive.ArchiveContents;
 import com.tools.cnc.core.archive.ArchiveFormat;
 import com.tools.cnc.core.archive.ArchiveManager;
 import com.tools.cnc.databinding.FragmentDecompressBinding;
@@ -114,10 +115,13 @@ public class DecompressFragment extends Fragment {
 
         binding.btnChangeTargetDir.setOnClickListener(v -> openDirectoryPicker());
         binding.btnStartDecompress.setOnClickListener(v -> onStartClicked());
+        binding.btnViewContents.setOnClickListener(v -> openContents());
 
         viewModel.getArchiveInfo().observe(getViewLifecycleOwner(), this::applyArchiveInfo);
         viewModel.getIsDecompressing().observe(getViewLifecycleOwner(), this::applyBusy);
+        viewModel.getContents().observe(getViewLifecycleOwner(), this::applyContents);
         viewModel.loadArchiveInfo(archiveFile);
+        viewModel.loadContents(archiveFile);
 
         new ViewModelProvider(requireActivity()).get(PickerResultViewModel.class)
                 .getPickedDirectory().observe(getViewLifecycleOwner(), this::handlePickedDirectory);
@@ -135,10 +139,29 @@ public class DecompressFragment extends Fragment {
     // Destination
     // -------------------------------------------------------------------------
 
-    /** Output goes next to the archive unless the user picked somewhere else. */
+    /**
+     * Output goes next to the archive unless the user picked somewhere else.
+     *
+     * <p>An archive opened from another app only lives as a copy in our cache,
+     * and cache folders are invisible to the user - extracting there would look
+     * like nothing happened. Those archives default to the app's normal archive
+     * output folder instead.</p>
+     */
     private File defaultTargetDir() {
         File parent = archiveFile.getParentFile();
-        return parent != null ? parent : StorageHelper.getCompressOutputDir();
+        if (parent != null && !isInsideCache(parent)) {
+            return parent;
+        }
+        return StorageHelper.getArchiveOutputDir(requireContext());
+    }
+
+    private boolean isInsideCache(File file) {
+        try {
+            String cacheRoot = requireContext().getCacheDir().getCanonicalPath();
+            return file.getCanonicalPath().startsWith(cacheRoot);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Default output folder name: the archive name without its extension. */
@@ -235,6 +258,60 @@ public class DecompressFragment extends Fragment {
         binding.etFolderName.setEnabled(!isBusy);
         binding.etPassword.setEnabled(!isBusy);
         binding.btnStartDecompress.setEnabled(!isBusy);
+    }
+
+    // -------------------------------------------------------------------------
+    // Contents overview
+    // -------------------------------------------------------------------------
+
+    /** Fills the "what is inside" card: counts, unpacked size, or why it is unknown. */
+    private void applyContents(ArchiveContents contents) {
+        if (binding == null || contents == null) {
+            return;
+        }
+        if (contents.error != null) {
+            binding.tvContentSummary.setText(R.string.archive_contents_failed);
+            binding.tvContentDetail.setText(contents.error);
+            binding.btnViewContents.setEnabled(false);
+            return;
+        }
+        if (contents.needsPassword) {
+            binding.tvContentSummary.setText(R.string.archive_contents_header_encrypted);
+            binding.tvContentDetail.setText("");
+            binding.btnViewContents.setEnabled(true);
+            return;
+        }
+        if (contents.isEmpty()) {
+            binding.tvContentSummary.setText(R.string.archive_contents_empty);
+            binding.tvContentDetail.setText("");
+            binding.btnViewContents.setEnabled(false);
+            return;
+        }
+
+        binding.btnViewContents.setEnabled(true);
+        binding.tvContentSummary.setText(getString(R.string.archive_contents_summary,
+                contents.fileCount, contents.folderCount));
+        String detail = getString(R.string.archive_contents_unpacked,
+                FileUtils.formatFileSize(contents.unpackedSize));
+        if (contents.encrypted) {
+            detail = detail + " · " + getString(R.string.archive_contents_encrypted_tag);
+        }
+        binding.tvContentDetail.setText(detail);
+    }
+
+    /** Opens the full entry list, carrying any password the user already typed. */
+    private void openContents() {
+        if (archiveFile == null) {
+            return;
+        }
+        Bundle args = new Bundle();
+        args.putString(ArchiveContentsFragment.ARG_ARCHIVE_PATH, archiveFile.getAbsolutePath());
+        CharSequence password = binding.etPassword.getText();
+        if (password != null && password.length() > 0) {
+            args.putString(ArchiveContentsFragment.ARG_PASSWORD, password.toString());
+        }
+        Navigation.findNavController(requireView())
+                .navigate(R.id.action_decompress_to_contents, args);
     }
 
     // -------------------------------------------------------------------------

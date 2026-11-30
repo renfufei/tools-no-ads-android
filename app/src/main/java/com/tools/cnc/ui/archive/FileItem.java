@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class FileItem {
     public enum FileType {
-        FOLDER, ZIP, RAR, OTHER
+        FOLDER, ZIP, RAR, SEVEN_ZIP, OTHER
     }
 
     private final File file;
@@ -36,6 +36,7 @@ public class FileItem {
         String name = file.getName().toLowerCase();
         if (name.endsWith(".zip")) return FileType.ZIP;
         if (name.endsWith(".rar")) return FileType.RAR;
+        if (name.endsWith(".7z")) return FileType.SEVEN_ZIP;
         return FileType.OTHER;
     }
 
@@ -51,8 +52,9 @@ public class FileItem {
         return this.selected == value ? this : new FileItem(file, type, value);
     }
 
+    /** {@code true} for every container the picker in decompress mode should show. */
     public boolean isArchive() {
-        return type == FileType.ZIP || type == FileType.RAR;
+        return type == FileType.ZIP || type == FileType.RAR || type == FileType.SEVEN_ZIP;
     }
 
     @Override

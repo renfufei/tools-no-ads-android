@@ -10,8 +10,8 @@ android {
         applicationId "com.tools.cnc"
         minSdk 24
         targetSdk 35
-        versionCode 28
-        versionName "1.0.27"
+        versionCode 31
+        versionName "1.0.30"
         setProperty("archivesBaseName", "tools-cnc-app-v${versionName}")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -56,6 +56,13 @@ dependencies {
     // Navigation
     implementation 'androidx.navigation:navigation-fragment:2.8.2'
     implementation 'androidx.navigation:navigation-ui:2.8.2'
+    // Navigation 2.8 exposes NavGraph#setStartDestination overloads that take a
+    // kotlinx.serialization serializer (type-safe routes). We call the plain int
+    // overload from Java to set the start destination at runtime, and javac refuses
+    // to complete the NavGraph class unless KSerializer is visible to it. The library
+    // is already pulled in transitively and packaged in the APK, so this only puts it
+    // on the compile classpath.
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core:1.6.3'
 
     // Lifecycle (ViewModel + LiveData)
     implementation 'androidx.lifecycle:lifecycle-viewmodel:2.7.0'

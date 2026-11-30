@@ -1,12 +1,22 @@
 package com.tools.cnc;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.IdRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -14,15 +24,70 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
+import androidx.navigation.NavGraph;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
 import com.tools.cnc.databinding.ActivityMainBinding;
+import com.tools.cnc.ui.archive.DecompressFragment;
+import com.tools.cnc.ui.archive.ErrorDialogFragment;
+import com.tools.cnc.ui.open.OpenedImageFragment;
+import com.tools.cnc.util.IncomingFileStore;
+import com.tools.cnc.util.ScreenUtils;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
+    /**
+     * The four top level modules, in the same order as {@code menu_nav_modules.xml}.
+     * The menu item ids are the destination ids, so these doubles as the set of screens
+     * on which the module navigation stays visible.
+     */
+    private static final int[] MODULE_DESTINATIONS = {
+            R.id.archiveFragment,
+            R.id.imageToolsFragment,
+            R.id.fileTypeFragment,
+            R.id.qrToolsFragment,
+    };
+
+    /** Where the last used module is remembered between launches. */
+    private static final String PREFS_UI_STATE = "ui_state";
+    private static final String KEY_LAST_MODULE = "last_module_id";
+
+    /** Deep page (image preview, crop, extraction, ...) restored after a config change. */
+    private static final String STATE_DEEP_DESTINATION = "deep_destination_id";
+    private static final String STATE_DEEP_ARGUMENTS = "deep_destination_args";
+
     private ActivityMainBinding binding;
     private NavController navController;
+    private AppBarConfiguration appBarConfiguration;
+
+    /** Module the app started on this session; back from any other tab returns here. */
+    private int startModuleId;
+
+    /** Padding the layout declares on the app bar, kept so insets can be re-applied. */
+    private int appBarPaddingStart;
+    private int appBarPaddingEnd;
+    private int appBarPaddingBottom;
+
+    /** Latest insets, replayed whenever the navigation bars appear or disappear. */
+    private WindowInsetsCompat currentInsets;
+
+    /** Kept so it can be re-armed in onResume after handing a back press to the system. */
+    private OnBackPressedCallback backCallback;
+
+    /**
+     * Copies an incoming document off the main thread. Reads a content URI and
+     * writes the cache copy, which can be tens of megabytes for an archive.
+     */
+    private ExecutorService importExecutor;
+
+    /** True while an incoming file is being copied; guards against double taps. */
+    private boolean importing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,29 +101,325 @@ public class MainActivity extends AppCompatActivity {
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        applyWindowInsets();
-
         setSupportActionBar(binding.toolbar);
 
-        NavHostFragment navHostFragment = (NavHostFragment)
-                getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-        navController = navHostFragment.getNavController();
-        NavigationUI.setupWithNavController(binding.toolbar, navController);
+        setUpNavController(savedInstanceState);
 
-        setUpAppBarAction();
+        applyWindowInsets();
+        setUpDestinationListener();
+        setUpBackHandling();
+
+        // Last: the destination listeners and the insets must already be in place,
+        // otherwise the landing page would open without its title or its padding.
+        importExecutor = Executors.newSingleThreadExecutor();
+        handleOpenIntent(getIntent(), savedInstanceState == null);
     }
 
     /**
-     * The file picker needs two different ways out: its up arrow walks one directory up,
-     * so leaving the picker altogether gets a dedicated "取消" action on the trailing edge
-     * of the app bar. That action stays hidden on every other destination.
+     * Handles a document another app opened or shared with us.
+     *
+     * <p>Only {@code ACTION_VIEW} / {@code ACTION_SEND} carry a document; the
+     * launcher intent is ignored. The bytes are copied to the cache first because
+     * the read grant on a content URI dies with this activity, while the tools
+     * behind it (crop, archive extraction) need a stable path.</p>
+     *
+     * @param allowNavigation false during a configuration change, where the
+     *                        fragment manager already restored the back stack
      */
-    private void setUpAppBarAction() {
-        binding.btnAppBarAction.setOnClickListener(v -> navController.popBackStack());
-        navController.addOnDestinationChangedListener((controller, destination, args) ->
-                binding.btnAppBarAction.setVisibility(
-                        destination.getId() == R.id.filePickerFragment
-                                ? View.VISIBLE : View.GONE));
+    private void handleOpenIntent(@Nullable Intent intent, boolean allowNavigation) {
+        if (intent == null) {
+            return;
+        }
+        String action = intent.getAction();
+        boolean isSend = Intent.ACTION_SEND.equals(action)
+                || Intent.ACTION_SEND_MULTIPLE.equals(action);
+        if (!Intent.ACTION_VIEW.equals(action) && !isSend) {
+            return;
+        }
+        Uri uri = extractDocumentUri(intent);
+        if (uri == null) {
+            Toast.makeText(this, R.string.open_no_uri, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!allowNavigation) {
+            return;
+        }
+        if (importing) {
+            return;
+        }
+        importing = true;
+        setOpenProgressVisible(true);
+
+        String mimeType = intent.getType();
+        importExecutor.execute(() -> {
+            try {
+                IncomingFileStore.Incoming incoming =
+                        IncomingFileStore.importUri(getApplicationContext(), uri, mimeType);
+                runOnUiThread(() -> {
+                    importing = false;
+                    setOpenProgressVisible(false);
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    openImportedFile(incoming);
+                });
+            } catch (Exception e) {
+                String detail = e.getMessage() == null ? e.toString() : e.getMessage();
+                runOnUiThread(() -> {
+                    importing = false;
+                    setOpenProgressVisible(false);
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    ErrorDialogFragment.showError(getSupportFragmentManager(),
+                            getString(R.string.open_failed), detail);
+                });
+            }
+        });
+    }
+
+    /** Package-private for tests: picks the document out of VIEW / SEND intents. */
+    @Nullable
+    @SuppressWarnings("deprecation")
+    static Uri extractDocumentUri(@Nullable Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        Uri data = intent.getData();
+        if (data != null) {
+            return data;
+        }
+        Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (stream instanceof Uri) {
+            return (Uri) stream;
+        }
+        if (stream instanceof String) {
+            try {
+                return Uri.parse((String) stream);
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        // ACTION_SEND_MULTIPLE hands over a list; the first document is enough.
+        java.util.ArrayList<Uri> uris =
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+        if (uris != null && !uris.isEmpty()) {
+            return uris.get(0);
+        }
+        return null;
+    }
+
+    /** Routes a copied document to the screen built for its type. */
+    private void openImportedFile(IncomingFileStore.Incoming incoming) {
+        switch (incoming.kind) {
+            case IMAGE:
+                navController.navigate(R.id.openedImageFragment,
+                        OpenedImageFragment.argsFor(incoming.file.getAbsolutePath(),
+                                incoming.displayName, incoming.size,
+                                incoming.source == null ? null : incoming.source.toString()));
+                break;
+            case ARCHIVE:
+                // The archive screen doubles as the "what is inside" overview, so an
+                // externally opened archive lands exactly where the module flow ends up.
+                navController.navigate(R.id.decompressFragment,
+                        DecompressFragment.argsFor(incoming.file.getAbsolutePath()));
+                break;
+            default:
+                Toast.makeText(this, R.string.open_unsupported, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void setOpenProgressVisible(boolean visible) {
+        binding.openProgress.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // A second file can arrive while the app is already running (share sheet,
+        // file manager "open with"); onCreate never runs again in that case.
+        setIntent(intent);
+        handleOpenIntent(intent, true);
+    }
+
+    /**
+     * Builds the back stack on top of the module the user used last, so reopening the app
+     * lands straight on that module instead of a level above it. This has to happen before
+     * the first destination is created, hence the programmatic graph (the layout only
+     * declares the host fragment).
+     *
+     * <p>The graph is inflated from scratch on every activity creation, which also resets
+     * the back stack. A configuration change (rotation) rebuilds the activity, so whatever
+     * deep page was open there - an image preview, a crop editor, an extraction form - is
+     * restored explicitly right after the graph is in place.</p>
+     */
+    private void setUpNavController(@Nullable Bundle savedInstanceState) {
+        NavHostFragment navHostFragment = (NavHostFragment)
+                getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+        navController = navHostFragment.getNavController();
+
+        startModuleId = lastUsedModule();
+
+        NavGraph graph = navController.getNavInflater().inflate(R.navigation.nav_graph);
+        graph.setStartDestination(startModuleId);
+        navController.setGraph(graph);
+
+        appBarConfiguration = new AppBarConfiguration.Builder(MODULE_DESTINATIONS).build();
+        NavigationUI.setupWithNavController(binding.toolbar, navController, appBarConfiguration);
+        NavigationUI.setupWithNavController(binding.bottomNav, navController);
+        NavigationUI.setupWithNavController(binding.navRail, navController);
+
+        restoreDeepDestination(savedInstanceState);
+    }
+
+    /**
+     * Puts the user back on the page they were looking at before the activity was
+     * recreated. Module screens are already restored by the start destination, so only
+     * deeper pages need this.
+     */
+    private void restoreDeepDestination(@Nullable Bundle savedInstanceState) {
+        if (savedInstanceState == null) {
+            return;
+        }
+        int destinationId = savedInstanceState.getInt(STATE_DEEP_DESTINATION, 0);
+        if (destinationId == 0) {
+            return;
+        }
+        NavDestination current = navController.getCurrentDestination();
+        if (current != null && current.getId() == destinationId) {
+            return;
+        }
+        Bundle args = savedInstanceState.getBundle(STATE_DEEP_ARGUMENTS);
+        try {
+            navController.navigate(destinationId, args);
+        } catch (Exception ignored) {
+            // The page's arguments no longer resolve (file moved, destination gone):
+            // staying on the module screen is a fine fallback.
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (navController == null) {
+            return;
+        }
+        NavDestination current = navController.getCurrentDestination();
+        if (current == null || isModuleDestination(current.getId())) {
+            return;
+        }
+        androidx.navigation.NavBackStackEntry entry = navController.getCurrentBackStackEntry();
+        outState.putInt(STATE_DEEP_DESTINATION, current.getId());
+        outState.putBundle(STATE_DEEP_ARGUMENTS, entry == null ? null : entry.getArguments());
+    }
+
+    /**
+     * The module navigation is chrome for the four module screens only: on a deeper page
+     * (file picker, crop, scan, ...) it would compete with that page's own action bar and
+     * suggest a way out that skips the page's own back arrow.
+     */
+    private void setUpDestinationListener() {
+        navController.addOnDestinationChangedListener((controller, destination, arguments) ->
+                onDestinationChanged(destination.getId()));
+
+        // Everything above only reacts to *changes*, so the screen the app opened on has to
+        // be announced by hand - including its title, which NavigationUI would otherwise
+        // leave at the activity label until the first navigation. The title goes through the
+        // support action bar on purpose: setting it on the toolbar alone gets overwritten by
+        // the window title that AppCompat applies right after onCreate.
+        NavDestination current = navController.getCurrentDestination();
+        if (current != null) {
+            CharSequence label = current.getLabel();
+            ActionBar actionBar = getSupportActionBar();
+            if (actionBar != null) {
+                actionBar.setTitle(label != null ? label : getString(R.string.app_name));
+            }
+            onDestinationChanged(current.getId());
+        }
+    }
+
+    private void onDestinationChanged(@IdRes int destinationId) {
+        // The file picker needs two different ways out: its up arrow walks one directory
+        // up, so leaving the picker altogether gets a dedicated "取消" action.
+        binding.btnAppBarAction.setVisibility(
+                destinationId == R.id.filePickerFragment ? View.VISIBLE : View.GONE);
+
+        boolean isModule = isModuleDestination(destinationId);
+        updateNavigationVisibility(isModule);
+
+        if (isModule) {
+            rememberLastModule(destinationId);
+        }
+    }
+
+    /**
+     * Portrait shows the four modules in a bottom bar; landscape moves them into a rail so
+     * the bar does not eat 80dp of an already short screen.
+     */
+    private void updateNavigationVisibility(boolean isModuleDestination) {
+        boolean landscape = ScreenUtils.isLandscape(this);
+
+        binding.bottomNavContainer.setVisibility(
+                isModuleDestination && !landscape ? View.VISIBLE : View.GONE);
+        binding.navRailContainer.setVisibility(
+                isModuleDestination && landscape ? View.VISIBLE : View.GONE);
+
+        // Whether the page keeps the bottom inset depends on which bar is showing.
+        ViewCompat.requestApplyInsets(binding.getRoot());
+    }
+
+    /**
+     * Back from a secondary module returns to the module the app opened on (and only then
+     * leaves the app), which is what users expect from a tab bar.
+     */
+    private void setUpBackHandling() {
+        backCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                NavDestination current = navController.getCurrentDestination();
+                if (current != null && isModuleDestination(current.getId())
+                        && current.getId() != startModuleId) {
+                    binding.bottomNav.setSelectedItemId(startModuleId);
+                    return;
+                }
+                // Nothing of ours is left to pop: let the system finish the activity.
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The "let the system handle it" path above disables the callback; re-arm it so a
+        // later back press still unwinds between modules (e.g. after a dialog closed it).
+        if (backCallback != null) {
+            backCallback.setEnabled(true);
+        }
+    }
+
+    private int lastUsedModule() {
+        int saved = uiPrefs().getInt(KEY_LAST_MODULE, MODULE_DESTINATIONS[0]);
+        return isModuleDestination(saved) ? saved : MODULE_DESTINATIONS[0];
+    }
+
+    private void rememberLastModule(@IdRes int destinationId) {
+        uiPrefs().edit().putInt(KEY_LAST_MODULE, destinationId).apply();
+    }
+
+    private SharedPreferences uiPrefs() {
+        return getSharedPreferences(PREFS_UI_STATE, Context.MODE_PRIVATE);
+    }
+
+    private static boolean isModuleDestination(@IdRes int destinationId) {
+        for (int moduleId : MODULE_DESTINATIONS) {
+            if (moduleId == destinationId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Draw edge to edge and pick a system bar icon colour that is visible on our surface. */
@@ -80,7 +441,7 @@ public class MainActivity extends AppCompatActivity {
                 WindowCompat.getInsetsController(window, window.getDecorView());
         // The strip behind the status bar is the blue app bar -> light (white) icons.
         controller.setAppearanceLightStatusBars(false);
-        // The strip behind the navigation bar is the page background -> follow the theme.
+        // The strip behind the navigation bar is the page/nav bar background -> follow the theme.
         controller.setAppearanceLightNavigationBars(!isNightMode());
     }
 
@@ -90,37 +451,65 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Insets the app bar and the navigation host manually, now that the window itself is
-     * no longer inset by the system. Without this the page title would sit under the status
+     * Insets the app bar and the page area manually, now that the window itself is no
+     * longer inset by the system. Without this the page title would sit under the status
      * bar / notch and the bottom of every page would sit under the navigation bar.
      */
     private void applyWindowInsets() {
-        final int appBarPaddingStart = binding.appBar.getPaddingStart();
-        final int appBarPaddingEnd = binding.appBar.getPaddingEnd();
-        final int appBarPaddingBottom = binding.appBar.getPaddingBottom();
+        appBarPaddingStart = binding.appBar.getPaddingStart();
+        appBarPaddingEnd = binding.appBar.getPaddingEnd();
+        appBarPaddingBottom = binding.appBar.getPaddingBottom();
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.appBar, (view, windowInsets) -> {
-            Insets bars = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            view.setPaddingRelative(appBarPaddingStart + bars.left, bars.top,
-                    appBarPaddingEnd + bars.right, appBarPaddingBottom);
-            return windowInsets;
-        });
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.navHostFragment, (view, windowInsets) -> {
-            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
-            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-            view.setPadding(cutout.left, 0, cutout.right,
-                    Math.max(Math.max(bars.bottom, cutout.bottom), ime.bottom));
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
+            currentInsets = windowInsets;
+            updateInsets();
             return windowInsets;
         });
 
         ViewCompat.requestApplyInsets(binding.getRoot());
     }
 
+    private void updateInsets() {
+        if (currentInsets == null) {
+            return;
+        }
+        Insets bars = currentInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+        Insets cutout = currentInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+        Insets ime = currentInsets.getInsets(WindowInsetsCompat.Type.ime());
+
+        int insetStart = Math.max(bars.left, cutout.left);
+        int insetEnd = Math.max(bars.right, cutout.right);
+        int insetBottom = Math.max(bars.bottom, cutout.bottom);
+
+        binding.appBar.setPaddingRelative(appBarPaddingStart + insetStart, bars.top,
+                appBarPaddingEnd + insetEnd, appBarPaddingBottom);
+
+        boolean bottomBarVisible = binding.bottomNavContainer.getVisibility() == View.VISIBLE;
+        boolean railVisible = binding.navRailContainer.getVisibility() == View.VISIBLE;
+
+        // The navigation containers paint the strip behind the system bars themselves.
+        binding.bottomNavContainer.setPaddingRelative(bottomBarVisible ? insetStart : 0, 0,
+                bottomBarVisible ? insetEnd : 0, insetBottom);
+        binding.navRailContainer.setPaddingRelative(insetStart, 0, 0, insetBottom);
+
+        // The page only has to keep the bottom inset when no navigation bar is there to
+        // absorb it; the keyboard always needs room of its own, bar or not.
+        int hostBottom = bottomBarVisible ? 0 : Math.max(insetBottom, ime.bottom);
+        binding.navHostFragment.setPadding(railVisible ? 0 : insetStart, 0, insetEnd, hostBottom);
+    }
+
     @Override
     public boolean onSupportNavigateUp() {
-        return navController.navigateUp() || super.onSupportNavigateUp();
+        return NavigationUI.navigateUp(navController, appBarConfiguration)
+                || super.onSupportNavigateUp();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (importExecutor != null) {
+            importExecutor.shutdownNow();
+            importExecutor = null;
+        }
     }
 }

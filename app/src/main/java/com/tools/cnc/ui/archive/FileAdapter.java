@@ -139,6 +139,7 @@ public class FileAdapter extends ListAdapter<FileItem, FileAdapter.ViewHolder> {
                     break;
                 case ZIP:
                 case RAR:
+                case SEVEN_ZIP:
                     binding.ivFileIcon.setImageResource(R.drawable.ic_zip);
                     binding.tvFileInfo.setText(FileUtils.formatFileSize(item.getSize()));
                     break;

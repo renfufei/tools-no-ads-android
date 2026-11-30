@@ -5,7 +5,13 @@
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="?attr/colorSurfaceVariant" />
+    <!--
+      A concrete colour instead of ?attr/colorSurfaceVariant: theme attribute
+      references inside a shape drawable resolved to Material's default lavender
+      (#E7E0EC) rather than the value this theme overrides, which made every card
+      look purple next to the blue app bar.
+    -->
+    <solid android:color="@color/surface_variant" />
     <stroke
         android:width="1dp"
         android:color="?attr/colorOutlineVariant" />

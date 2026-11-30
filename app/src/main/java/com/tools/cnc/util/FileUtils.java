@@ -37,7 +37,7 @@ public class FileUtils {
 
     public static boolean isArchive(String filename) {
         String ext = getExtension(filename);
-        return ext.equals("zip") || ext.equals("rar");
+        return ext.equals("zip") || ext.equals("rar") || ext.equals("7z");
     }
 
     public static boolean isImage(String filename) {
@@ -60,6 +60,7 @@ public class FileUtils {
             case "pdf": return "application/pdf";
             case "zip": return "application/zip";
             case "rar": return "application/x-rar-compressed";
+            case "7z": return "application/x-7z-compressed";
             default: return "application/octet-stream";
         }
     }

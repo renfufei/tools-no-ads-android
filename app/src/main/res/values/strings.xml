@@ -2,26 +2,23 @@
 <resources>
     <string name="app_name">无广告工具箱</string>
 
-    <!-- Home -->
+    <!-- Module names, shared by the bottom bar / rail and the page titles -->
     <string name="module_archive">压缩/解压</string>
-    <string name="module_archive_desc">ZIP/RAR压缩解压</string>
     <string name="module_image">图片工具</string>
-    <string name="module_image_desc">压缩/裁剪/转换</string>
     <string name="module_filetype">文件识别</string>
-    <string name="module_filetype_desc">识别真实文件类型</string>
 
     <!-- Archive -->
     <string name="archive_title">压缩/解压</string>
     <string name="archive_compress">压缩文件</string>
     <string name="archive_compress_desc">选择文件或文件夹，打包为 ZIP</string>
     <string name="archive_decompress">解压文件</string>
-    <string name="archive_decompress_desc">选择 ZIP/RAR 压缩包，解压到本地</string>
+    <string name="archive_decompress_desc">选择 ZIP/RAR/7Z 压缩包，解压到本地</string>
     <string name="picker_hint_compress">点按文件夹可进入 · 点右侧「选择」选中该文件夹</string>
     <string name="picker_hint_decompress">点按压缩包即可选中，选中的文件右侧会显示对勾</string>
     <string name="picker_select">选择</string>
     <string name="picker_selected">已选</string>
     <string name="picker_title_decompress">选择压缩包</string>
-    <string name="picker_empty_decompress">此目录没有 ZIP/RAR 压缩包</string>
+    <string name="picker_empty_decompress">此目录没有 ZIP/RAR/7Z 压缩包</string>
     <string name="picker_title_dir">选择输出目录</string>
     <string name="picker_hint_dir">点按文件夹进入 · 底部按钮选定当前目录</string>
     <string name="picker_empty_dir">此目录没有子文件夹</string>
@@ -29,7 +26,7 @@
     <string name="picker_current_dir">当前目录：%1$s</string>
     <string name="picker_selected_none_archive">尚未选择压缩包</string>
     <string name="picker_selected_none_files">尚未选择文件</string>
-    <string name="picker_selected_none_hint">点按列表中的 ZIP / RAR 即可选中</string>
+    <string name="picker_selected_none_hint">点按列表中的 ZIP / RAR / 7Z 即可选中</string>
     <string name="picker_selected_meta">%1$s · %2$s</string>
     <string name="picker_selected_more"> 等 %1$d 个</string>
     <string name="picker_selected_dir_label">当前目录</string>
@@ -96,6 +93,7 @@
     <string name="quality">质量</string>
     <string name="scale">缩放比例</string>
     <string name="select_images">选择图片</string>
+    <string name="image_selected_count">%1$d 张图片已选择</string>
     <string name="start_compress">开始压缩</string>
     <string name="target_format">目标格式</string>
     <string name="convert">转换</string>
@@ -128,7 +126,6 @@
 
     <!-- QR Code -->
     <string name="module_qrcode">二维码</string>
-    <string name="module_qrcode_desc">扫码识别/生成</string>
     <string name="qr_tools_title">二维码</string>
     <string name="qr_scan">二维码识别</string>
     <string name="qr_scan_desc">摄像头扫码/相册识别</string>
@@ -192,4 +189,50 @@
     <string name="crop_border_trashed_suffix">原图已移入回收站</string>
     <string name="crop_border_delete_cancelled_suffix">原图未删除</string>
     <string name="crop_border_delete_failed_suffix">原图删除失败（没有删除权限）</string>
+
+    <!-- Opening a file from another app (发送到 / 打开方式) -->
+    <string name="open_loading">正在打开文件…</string>
+    <string name="open_unsupported">暂不支持用本应用打开该类型的文件</string>
+    <string name="open_failed">无法打开该文件</string>
+    <string name="open_no_uri">没有收到文件内容</string>
+
+    <!-- Image landing page -->
+    <string name="opened_image_title">图片预览</string>
+    <string name="opened_image_meta">%1$d × %2$d · %3$s · %4$s</string>
+    <string name="opened_image_meta_unknown">尺寸未知 · %1$s · %2$s</string>
+    <string name="opened_image_modified">修改于 %1$s</string>
+    <string name="opened_image_zoom_hint">双指缩放 · 双击放大</string>
+    <string name="opened_image_cache_hint">当前显示的是临时副本，原文件不会被改动</string>
+    <string name="opened_image_tools">接着做什么</string>
+    <string name="opened_image_compress_desc">调整质量和尺寸后另存一份</string>
+    <string name="opened_image_convert_desc">JPG / PNG / WebP / BMP / HEIC 互转</string>
+    <string name="opened_image_share_desc">通过微信、邮件等发送这张图片</string>
+    <string name="opened_image_open_with_desc">交给相册或其它编辑类应用</string>
+    <string name="opened_image_open_with">用其他应用打开</string>
+    <string name="opened_image_share">分享</string>
+    <string name="opened_image_qr_title">图片中的二维码</string>
+    <string name="opened_image_qr_copy">复制内容</string>
+    <string name="opened_image_qr_open">浏览器打开</string>
+    <string name="opened_image_qr_copied">已复制到剪贴板</string>
+    <string name="opened_image_load_failed">图片无法解码，可能是格式不受支持或文件已损坏</string>
+    <string name="opened_image_share_failed">没有可用于分享的应用</string>
+    <string name="opened_image_open_failed">没有可用于打开该文件的应用</string>
+
+    <!-- Archive landing page: contents -->
+    <string name="archive_contents_title">压缩包内容</string>
+    <string name="archive_contents_section">内容概览</string>
+    <string name="archive_contents_loading">正在读取内容…</string>
+    <string name="archive_contents_summary">%1$d 个文件 · %2$d 个文件夹</string>
+    <string name="archive_contents_unpacked">解压后约 %1$s</string>
+    <string name="archive_contents_encrypted_tag">已加密</string>
+    <string name="archive_contents_view">查看</string>
+    <string name="archive_contents_failed">无法读取压缩包内容</string>
+    <string name="archive_contents_header_encrypted">该压缩包启用了加密文件头，输入密码后才能查看内容</string>
+    <string name="archive_contents_password_hint">密码</string>
+    <string name="archive_contents_password_show">查看内容</string>
+    <string name="archive_contents_empty">这个压缩包是空的</string>
+    <string name="archive_contents_truncated">仅列出前 %1$d 项，共 %2$d 项</string>
+    <string name="archive_contents_total">共 %1$d 个条目</string>
+    <string name="archive_entry_folder">文件夹</string>
+    <string name="archive_entry_encrypted">已加密</string>
 </resources>

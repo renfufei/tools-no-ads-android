@@ -19,6 +19,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +41,17 @@ import java.util.concurrent.Executors;
 public class ZipHandler {
 
     private static final int PROGRESS_POLL_INTERVAL_MS = 200;
+
+    /**
+     * Charset for entry names that carry no UTF-8 flag.
+     *
+     * <p>ZIP only marks a name as UTF-8 (general purpose bit 11) when the writer
+     * remembers to; the macOS {@code zip} command and many Windows tools write
+     * UTF-8 bytes without the flag. zip4j would then decode them as CP437, which
+     * turns "资料" into mojibake - in the listing and in the extracted file
+     * names alike. Assuming UTF-8 matches what those tools actually wrote.</p>
+     */
+    private static final Charset ZIP_CHARSET = StandardCharsets.UTF_8;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -98,6 +111,9 @@ public class ZipHandler {
                 ZipFile zipFile = usePassword
                         ? new ZipFile(outputZip, password.toCharArray())
                         : new ZipFile(outputZip);
+                // Must be set before the first read, otherwise the entry names are
+                // already decoded with the wrong charset.
+                zipFile.setCharset(ZIP_CHARSET);
 
                 // Blocking add calls; progress is reported by the poller below.
                 zipFile.setRunInThread(false);
@@ -200,6 +216,7 @@ public class ZipHandler {
                 ZipFile zip = usePassword
                         ? new ZipFile(zipFile, password.toCharArray())
                         : new ZipFile(zipFile);
+                zip.setCharset(ZIP_CHARSET);
 
                 if (!zip.isValidZipFile()) {
                     postError(callback, "文件不是有效的 ZIP 压缩包，或文件已损坏：\n"
@@ -297,6 +314,51 @@ public class ZipHandler {
     }
 
     /**
+     * Lists what is inside a ZIP archive without extracting anything.
+     *
+     * <p>Reads the central directory only, so this is cheap even for a large
+     * archive. Runs synchronously; call it from a worker thread.</p>
+     *
+     * @param zipFile  archive to inspect
+     * @param password optional password, needed when the entry names are encrypted
+     * @return the entries (capped, see {@link ArchiveContents#DEFAULT_LIMIT}) plus
+     *         the totals; {@code error} is set when the file cannot be opened
+     */
+    public ArchiveContents listContents(File zipFile, String password) {
+        ArchiveContents.Builder builder =
+                new ArchiveContents.Builder(ArchiveContents.DEFAULT_LIMIT);
+        if (zipFile == null || !zipFile.exists() || zipFile.isDirectory()) {
+            return builder.setError("压缩包不存在").build();
+        }
+        try {
+            boolean usePassword = password != null && !password.isEmpty();
+            ZipFile zip = usePassword
+                    ? new ZipFile(zipFile, password.toCharArray())
+                    : new ZipFile(zipFile);
+            zip.setCharset(ZIP_CHARSET);
+
+            if (!zip.isValidZipFile()) {
+                return builder.setError("文件不是有效的 ZIP 压缩包，或文件已损坏").build();
+            }
+            builder.setEncrypted(zip.isEncrypted());
+
+            List<FileHeader> headers = zip.getFileHeaders();
+            if (headers != null) {
+                for (FileHeader header : headers) {
+                    builder.add(new ArchiveEntry(
+                            ArchiveIO.normalizeEntryName(header.getFileName()),
+                            header.getUncompressedSize(),
+                            header.getCompressedSize(),
+                            header.isDirectory()));
+                }
+            }
+            return builder.build();
+        } catch (Throwable t) {
+            return builder.setError(ArchiveIO.describe(t)).build();
+        }
+    }
+
+    /**
      * Returns {@code true} if the ZIP archive is password-protected.
      *
      * <p>This is a synchronous, lightweight check and may be called from any thread.
@@ -310,6 +372,7 @@ public class ZipHandler {
         }
         try {
             ZipFile zip = new ZipFile(zipFile);
+            zip.setCharset(ZIP_CHARSET);
             return zip.isEncrypted();
         } catch (Throwable e) {
             return false;

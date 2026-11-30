@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The four top level modules, shown both in the bottom bar (portrait) and in the
+  navigation rail (landscape).
+
+  Each item id is deliberately the id of its navigation destination: NavigationUI
+  matches the checked item to the current destination, and a tap navigates to that
+  destination id, so no extra mapping table is needed.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@id/archiveFragment"
+        android:icon="@drawable/ic_archive"
+        android:title="@string/module_archive" />
+
+    <item
+        android:id="@id/imageToolsFragment"
+        android:icon="@drawable/ic_image"
+        android:title="@string/module_image" />
+
+    <item
+        android:id="@id/fileTypeFragment"
+        android:icon="@drawable/ic_file_type"
+        android:title="@string/module_filetype" />
+
+    <item
+        android:id="@id/qrToolsFragment"
+        android:icon="@drawable/ic_qrcode"
+        android:title="@string/module_qrcode" />
+
+</menu>

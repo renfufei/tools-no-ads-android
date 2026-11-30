@@ -1,5 +1,9 @@
-package com.tools.cnc.ui.home;
+package com.tools.cnc.ui.common;
 
+/**
+ * A single tool card: icon, title, one-line description and the navigation action
+ * that opens it. Shared by every module's list screen.
+ */
 public class ModuleItem {
     private final String name;
     private final String description;

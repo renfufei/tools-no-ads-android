@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import com.tools.cnc.core.archive.ArchiveContents;
 import com.tools.cnc.core.archive.ArchiveFormat;
 import com.tools.cnc.core.archive.ArchiveManager;
 
@@ -31,12 +32,14 @@ public class DecompressViewModel extends ViewModel {
 
     private final MutableLiveData<ArchiveInfo> archiveInfo = new MutableLiveData<>();
     private final MutableLiveData<Boolean> isDecompressing = new MutableLiveData<>(false);
+    private final MutableLiveData<ArchiveContents> contents = new MutableLiveData<>();
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private String targetDirPath;
     private String folderName;
     private boolean infoRequested;
+    private boolean contentsRequested;
 
     public LiveData<ArchiveInfo> getArchiveInfo() {
         return archiveInfo;
@@ -44,6 +47,11 @@ public class DecompressViewModel extends ViewModel {
 
     public LiveData<Boolean> getIsDecompressing() {
         return isDecompressing;
+    }
+
+    /** Entry list + totals, used by the overview card on the form. */
+    public LiveData<ArchiveContents> getContents() {
+        return contents;
     }
 
     public String getTargetDirPath() {
@@ -82,6 +90,20 @@ public class DecompressViewModel extends ViewModel {
             archiveInfo.postValue(new ArchiveInfo(
                     ArchiveFormat.describe(archive), encrypted));
         });
+    }
+
+    /**
+     * Reads the entry list so the form can say what is inside before the user
+     * commits to extracting it. Encrypted headers cannot be listed without the
+     * password, which the result reports instead of failing.
+     */
+    public void loadContents(File archive) {
+        if (archive == null || contentsRequested) {
+            return;
+        }
+        contentsRequested = true;
+        executor.execute(() ->
+                contents.postValue(new ArchiveManager().listContents(archive, null)));
     }
 
     @Override

@@ -28,7 +28,7 @@ import java.util.List;
  * <ul>
  *   <li>compress — multi-select files and folders, then continue to the
  *       compression screen;</li>
- *   <li>decompress — single-select a ZIP/RAR, then continue to the decompression
+ *   <li>decompress — single-select a ZIP/RAR/7Z, then continue to the decompression
  *       screen (folders are only entered, never selected);</li>
  *   <li>pick_dir — browse folders only and confirm the current one (used for the
  *       compression/decompression output directory).</li>

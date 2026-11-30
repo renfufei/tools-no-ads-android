@@ -15,7 +15,7 @@ import java.util.List;
  * File browser backing the picker screen. Works in three modes:
  * <ul>
  *   <li>{@link #MODE_COMPRESS} — lists every file and folder, multi-select.</li>
- *   <li>{@link #MODE_DECOMPRESS} — lists folders plus ZIP/RAR archives only,
+ *   <li>{@link #MODE_DECOMPRESS} — lists folders plus ZIP/RAR/7Z archives only,
  *       single-select.</li>
  *   <li>{@link #MODE_PICK_DIR} — lists folders only; the current folder itself is the
  *       result (used to choose the compression output directory).</li>

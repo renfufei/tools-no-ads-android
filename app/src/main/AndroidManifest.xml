@@ -39,13 +39,37 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Handle opening ZIP/RAR files from other apps -->
+            <!--
+              "Open with" for the two file families this app has a screen for.
+
+              VIEW  - a file manager / gallery hands us the document to display.
+              SEND  - another app shares it to us ("发送到"). Both carry a content
+                      URI that is only readable for the lifetime of this activity,
+                      so MainActivity copies it into the cache before navigating.
+
+              Only image types and archives are claimed: anything else would land
+              on a screen that could not do anything with it.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
                 <data android:mimeType="application/zip" />
-                <data android:mimeType="application/x-rar-compressed" />
                 <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-7z-compressed" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-7z-compressed" />
             </intent-filter>
         </activity>
 

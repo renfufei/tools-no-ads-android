@@ -3,26 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
-    app:startDestination="@id/homeFragment">
+    app:startDestination="@id/archiveFragment">
 
-    <fragment
-        android:id="@+id/homeFragment"
-        android:name="com.tools.cnc.ui.home.HomeFragment"
-        android:label="@string/app_name"
-        tools:layout="@layout/fragment_home">
-        <action
-            android:id="@+id/action_home_to_archive"
-            app:destination="@id/archiveFragment" />
-        <action
-            android:id="@+id/action_home_to_imageTools"
-            app:destination="@id/imageToolsFragment" />
-        <action
-            android:id="@+id/action_home_to_fileType"
-            app:destination="@id/fileTypeFragment" />
-        <action
-            android:id="@+id/action_home_to_qrTools"
-            app:destination="@id/qrToolsFragment" />
-    </fragment>
+    <!--
+      The four module screens below are the top level of the app. They are reachable
+      directly from the bottom bar / navigation rail, and MainActivity overrides the
+      start destination at runtime with the module the user used last.
+    -->
 
     <fragment
         android:id="@+id/archiveFragment"
@@ -72,6 +59,41 @@
         <action
             android:id="@+id/action_decompress_to_picker"
             app:destination="@id/filePickerFragment" />
+        <action
+            android:id="@+id/action_decompress_to_contents"
+            app:destination="@id/archiveContentsFragment" />
+    </fragment>
+
+    <!--
+      Full listing of what is inside the archive. Kept as its own destination so the
+      extraction form stays short, while an archive with thousands of entries still
+      gets a virtualised list.
+    -->
+    <fragment
+        android:id="@+id/archiveContentsFragment"
+        android:name="com.tools.cnc.ui.archive.ArchiveContentsFragment"
+        android:label="@string/archive_contents_title"
+        tools:layout="@layout/fragment_archive_contents" />
+
+    <!--
+      Landing page for a picture opened from another app. It is not a module: the
+      module navigation stays hidden, and back returns to the module the user came
+      from (or leaves the app when the picture was the reason it started).
+    -->
+    <fragment
+        android:id="@+id/openedImageFragment"
+        android:name="com.tools.cnc.ui.open.OpenedImageFragment"
+        android:label="@string/opened_image_title"
+        tools:layout="@layout/fragment_opened_image">
+        <action
+            android:id="@+id/action_openedImage_to_cropBorder"
+            app:destination="@id/cropBorderFragment" />
+        <action
+            android:id="@+id/action_openedImage_to_compressImage"
+            app:destination="@id/compressImageFragment" />
+        <action
+            android:id="@+id/action_openedImage_to_convertFormat"
+            app:destination="@id/convertFormatFragment" />
     </fragment>
 
     <fragment

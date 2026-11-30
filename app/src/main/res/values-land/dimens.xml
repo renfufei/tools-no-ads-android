@@ -8,4 +8,6 @@
     <dimen name="page_padding">12dp</dimen>
     <dimen name="action_rail_width">160dp</dimen>
     <dimen name="qr_viewfinder_size">180dp</dimen>
+    <!-- The landscape viewport is short: the preview gives way to the tool list. -->
+    <dimen name="image_preview_height">200dp</dimen>
 </resources>

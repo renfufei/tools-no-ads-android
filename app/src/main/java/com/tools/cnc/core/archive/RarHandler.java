@@ -210,6 +210,62 @@ public class RarHandler {
     }
 
     /**
+     * Lists what is inside a RAR4 archive without extracting anything.
+     *
+     * <p>RAR5 never reaches this class - {@link ArchiveManager} routes it to
+     * {@link SevenZipHandler}. When the file header itself is encrypted
+     * ({@code -hp}) junrar cannot even read the file names, so the result reports
+     * {@link ArchiveContents#needsPassword} instead of an error.</p>
+     *
+     * @param rarFile  archive to inspect
+     * @param password optional password, needed for encrypted headers
+     */
+    public ArchiveContents listContents(File rarFile, String password) {
+        ArchiveContents.Builder builder =
+                new ArchiveContents.Builder(ArchiveContents.DEFAULT_LIMIT);
+        if (rarFile == null || !rarFile.exists() || rarFile.isDirectory()) {
+            return builder.setError("压缩包不存在").build();
+        }
+        Archive archive = null;
+        try {
+            boolean usePassword = password != null && !password.isEmpty();
+            archive = usePassword ? new Archive(rarFile, password) : new Archive(rarFile);
+            builder.setEncrypted(archive.isEncrypted());
+
+            List<FileHeader> headers = archive.getFileHeaders();
+            if (headers != null) {
+                for (FileHeader header : headers) {
+                    builder.add(new ArchiveEntry(
+                            ArchiveIO.normalizeEntryName(resolveEntryName(header)),
+                            header.getFullUnpackSize(),
+                            header.getPackSize(),
+                            header.isDirectory()));
+                }
+            }
+            return builder.build();
+        } catch (UnsupportedRarEncryptedException e) {
+            return builder.setEncrypted(true).setNeedsPassword(true).build();
+        } catch (UnsupportedRarV5Exception e) {
+            return builder.setError("该文件是 RAR5 格式，未能通过内置引擎识别").build();
+        } catch (Throwable t) {
+            String message = t.getMessage() == null
+                    ? "" : t.getMessage().toLowerCase(java.util.Locale.ROOT);
+            if (message.contains("password") || message.contains("encrypt")) {
+                return builder.setEncrypted(true).setNeedsPassword(true).build();
+            }
+            return builder.setError(ArchiveIO.describe(t)).build();
+        } finally {
+            if (archive != null) {
+                try {
+                    archive.close();
+                } catch (IOException ignored) {
+                    // Nothing useful to do if closing fails.
+                }
+            }
+        }
+    }
+
+    /**
      * Returns {@code true} if the RAR archive is password-protected.
      *
      * <p>This is a synchronous check and may be called from any thread.

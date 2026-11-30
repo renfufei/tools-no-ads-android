@@ -60,6 +60,9 @@ import java.util.concurrent.Executors;
  */
 public class CropBorderFragment extends Fragment {
 
+    /** Optional image to start with, passed when another screen (or another app) opens the tool. */
+    public static final String ARG_IMAGE_PATH = "image_path";
+
     /** Longest edge used for the on-screen preview and for live detection. */
     private static final int PREVIEW_MAX_DIMENSION = 1280;
 
@@ -83,6 +86,12 @@ public class CropBorderFragment extends Fragment {
     /** The document the user picked; kept so it can be deleted after a save. */
     @Nullable
     private Uri selectedUri;
+    /**
+     * True when {@link #selectedFile} is a cache copy this screen created and may
+     * delete. A path handed in through {@link #ARG_IMAGE_PATH} belongs to the
+     * caller, whose preview would break if it disappeared.
+     */
+    private boolean ownsSelectedFile;
     private Bitmap previewBitmap;
     private int originalWidth;
     private int originalHeight;
@@ -205,6 +214,19 @@ public class CropBorderFragment extends Fragment {
         prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         setUpDeleteOriginalSwitch();
         loadSettings();
+
+        // Opened from the image preview page (or another app) with a picture ready:
+        // no picking step, straight into the editor.
+        Bundle args = getArguments();
+        String presetPath = args == null ? null : args.getString(ARG_IMAGE_PATH);
+        if (presetPath != null) {
+            File preset = new File(presetPath);
+            if (preset.isFile()) {
+                loadImage(preset, null, false);
+            } else {
+                toast(getString(R.string.crop_border_no_image));
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -230,23 +252,38 @@ public class CropBorderFragment extends Fragment {
             toast(getString(R.string.error));
             return;
         }
+        if (!loadImage(cached, uri, true)) {
+            //noinspection ResultOfMethodCallIgnored
+            cached.delete();
+        }
+    }
 
+    /**
+     * Loads a local image into the preview.
+     *
+     * @param file      working copy to crop
+     * @param sourceUri document to delete after a save, or {@code null}
+     * @param ownsFile  whether {@code file} is a cache copy this screen may delete
+     * @return false when the image could not be decoded
+     */
+    private boolean loadImage(File file, @Nullable Uri sourceUri, boolean ownsFile) {
         BitmapFactory.Options boundsOnly = new BitmapFactory.Options();
         boundsOnly.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(cached.getAbsolutePath(), boundsOnly);
+        BitmapFactory.decodeFile(file.getAbsolutePath(), boundsOnly);
         if (boundsOnly.outWidth <= 0 || boundsOnly.outHeight <= 0) {
             toast(getString(R.string.error));
-            return;
+            return false;
         }
 
-        Bitmap decoded = decodePreview(cached);
+        Bitmap decoded = decodePreview(file);
         if (decoded == null) {
             toast(getString(R.string.error));
-            return;
+            return false;
         }
 
-        selectedFile = cached;
-        selectedUri = uri;
+        selectedFile = file;
+        selectedUri = sourceUri;
+        ownsSelectedFile = ownsFile;
         originalWidth = boundsOnly.outWidth;
         originalHeight = boundsOnly.outHeight;
         previewBitmap = decoded;
@@ -254,9 +291,13 @@ public class CropBorderFragment extends Fragment {
         binding.cropPreview.setBitmap(previewBitmap);
         setEmptyState(false);
         binding.btnCrop.setEnabled(true);
+        // Deleting "the original" is only offered when the user picked a real
+        // document themselves; an imported cache copy has no original here.
+        binding.rowDeleteOriginal.setVisibility(ownsFile ? View.VISIBLE : View.GONE);
 
         // Reuse the parameters from last time; auto-detect only on a first run.
         applyStoredParameters();
+        return true;
     }
 
     /** Decodes a down-scaled copy of {@code file} for display and live detection. */
@@ -752,11 +793,13 @@ public class CropBorderFragment extends Fragment {
         if (binding == null || cropping) {
             return;
         }
-        if (selectedFile != null) {
-            // The cache copy is only a working file for the cropper.
+        if (selectedFile != null && ownsSelectedFile) {
+            // The cache copy is only a working file for the cropper; a path handed
+            // in by the caller is left alone so its preview keeps working.
             //noinspection ResultOfMethodCallIgnored
             selectedFile.delete();
         }
+        ownsSelectedFile = false;
         selectedFile = null;
         selectedUri = null;
         previewBitmap = null;

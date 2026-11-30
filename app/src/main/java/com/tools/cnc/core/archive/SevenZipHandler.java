@@ -25,13 +25,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Extracts RAR5 (and any other format the bundled 7-Zip engine understands)
+ * Extracts RAR5, 7z (and any other format the bundled 7-Zip engine understands)
  * through 7-Zip-JBinding's JNI bridge.
  *
  * <p>junrar only handles the RAR4 container, so RAR5 - the WinRAR 5.0+ default -
- * is routed here. Unlike a pure-Java reader this engine also copes with
- * AES-encrypted entries and {@code -hp} encrypted headers, which is why the
- * password is handed to both the open callback and the extract callback.</p>
+ * is routed here, and so is 7z, which has no pure-Java reader on Android. The
+ * container is auto-detected by the engine itself ({@code openInArchive(null,
+ * ...)}), so the same code path serves both. Unlike a pure-Java reader it also
+ * copes with AES-encrypted entries and {@code -hp} encrypted headers, which is
+ * why the password is handed to both the open callback and the extract
+ * callback.</p>
  *
  * <p>All work happens on a dedicated background thread; callbacks are posted to
  * the main thread.</p>
@@ -162,6 +165,63 @@ public class SevenZipHandler {
                 closeQuietly(randomAccessFile);
             }
         });
+    }
+
+    /**
+     * Lists what is inside an archive the 7-Zip engine can open (RAR5, and any
+     * other container routed here), without extracting anything.
+     *
+     * <p>When the header is encrypted ({@code -hp}) 7-Zip asks for a password
+     * before it can return a single file name, which is exactly what
+     * {@link ArchiveContents#needsPassword} reports.</p>
+     *
+     * @param archiveFile archive to inspect
+     * @param password    optional password; required for encrypted headers
+     */
+    public ArchiveContents listContents(File archiveFile, String password) {
+        ArchiveContents.Builder builder =
+                new ArchiveContents.Builder(ArchiveContents.DEFAULT_LIMIT);
+        if (archiveFile == null || !archiveFile.isFile()) {
+            return builder.setError("压缩包不存在").build();
+        }
+
+        final String pwd = password == null ? "" : password;
+        RandomAccessFile randomAccessFile = null;
+        RandomAccessFileInStream inStream = null;
+        IInArchive archive = null;
+        OpenCallback openCallback = new OpenCallback(pwd);
+        try {
+            randomAccessFile = new RandomAccessFile(archiveFile, "r");
+            inStream = new RandomAccessFileInStream(randomAccessFile);
+            archive = SevenZip.openInArchive(null, inStream, openCallback);
+
+            if (openCallback.passwordRequested && pwd.isEmpty()) {
+                return builder.setEncrypted(true).setNeedsPassword(true).build();
+            }
+
+            int count = archive.getNumberOfItems();
+            for (int i = 0; i < count; i++) {
+                String path = ArchiveIO.normalizeEntryName(
+                        archive.getStringProperty(i, PropID.PATH));
+                boolean folder = Boolean.TRUE.equals(archive.getProperty(i, PropID.IS_FOLDER));
+                if (Boolean.TRUE.equals(archive.getProperty(i, PropID.ENCRYPTED))) {
+                    builder.setEncrypted(true);
+                }
+                Object size = archive.getProperty(i, PropID.SIZE);
+                builder.add(new ArchiveEntry(path,
+                        size instanceof Long ? (Long) size : -1L, -1L, folder));
+            }
+            return builder.build();
+        } catch (Throwable t) {
+            if (openCallback.passwordRequested) {
+                return builder.setEncrypted(true).setNeedsPassword(true).build();
+            }
+            return builder.setError(ArchiveIO.describe(t)).build();
+        } finally {
+            closeQuietly(archive);
+            closeQuietly(inStream);
+            closeQuietly(randomAccessFile);
+        }
     }
 
     /**
@@ -426,7 +486,8 @@ public class SevenZipHandler {
             return "无法打开该压缩包，格式或压缩方法不受支持。\n文件："
                     + archiveFile.getName() + "\n\n" + message;
         }
-        return "RAR 解压失败。\n文件：" + archiveFile.getName() + "\n\n" + ArchiveIO.describe(e);
+        return "解压失败（" + ArchiveFormat.describe(archiveFile) + "）。\n文件："
+                + archiveFile.getName() + "\n\n" + ArchiveIO.describe(e);
     }
 
     private static void closeQuietly(AutoCloseable closeable) {
