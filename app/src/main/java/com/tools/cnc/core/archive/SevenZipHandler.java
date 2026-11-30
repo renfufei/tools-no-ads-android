@@ -113,8 +113,10 @@ public class SevenZipHandler {
 
                 String[] paths = new String[count];
                 boolean[] folders = new boolean[count];
-                int[] indices = new int[count];
                 long totalBytes = 0L;
+                // Item indices handed to 7-Zip. macOS metadata entries are left out
+                // entirely, so no __MACOSX folder is ever created.
+                java.util.List<Integer> selected = new java.util.ArrayList<>(count);
 
                 String canonicalRoot = outputDir.getCanonicalPath();
                 if (!canonicalRoot.endsWith(File.separator)) {
@@ -122,16 +124,29 @@ public class SevenZipHandler {
                 }
 
                 for (int i = 0; i < count; i++) {
-                    indices[i] = i;
                     paths[i] = ArchiveIO.normalizeEntryName(
                             archive.getStringProperty(i, PropID.PATH));
                     folders[i] = Boolean.TRUE.equals(archive.getProperty(i, PropID.IS_FOLDER));
-                    if (!folders[i]) {
-                        Object size = archive.getProperty(i, PropID.SIZE);
-                        if (size instanceof Long) {
-                            totalBytes += (Long) size;
+                    if (!ArchiveIO.isMacMetadataEntry(paths[i])) {
+                        selected.add(i);
+                        if (!folders[i]) {
+                            Object size = archive.getProperty(i, PropID.SIZE);
+                            if (size instanceof Long) {
+                                totalBytes += (Long) size;
+                            }
                         }
                     }
+                }
+
+                if (selected.isEmpty()) {
+                    postProgress(callback, 100, "");
+                    postSuccess(callback, outputDir.getAbsolutePath());
+                    return;
+                }
+
+                int[] indices = new int[selected.size()];
+                for (int i = 0; i < indices.length; i++) {
+                    indices[i] = selected.get(i);
                 }
 
                 extractCallback = new ExtractCallback(
@@ -340,6 +355,11 @@ public class SevenZipHandler {
             }
             String entryName = paths[index];
             if (entryName == null || entryName.isEmpty()) {
+                return null;
+            }
+            // Belt and braces: the index list already excludes these, and a null
+            // stream tells 7-Zip to skip the entry without writing it.
+            if (ArchiveIO.isMacMetadataEntry(entryName)) {
                 return null;
             }
             File destination = new File(outputDir, entryName);

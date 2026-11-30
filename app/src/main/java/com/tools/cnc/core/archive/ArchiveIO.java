@@ -41,6 +41,30 @@ public final class ArchiveIO {
     }
 
     /**
+     * True for the metadata macOS's Finder writes into every archive it creates.
+     *
+     * <p>{@code __MACOSX} holds AppleDouble resource forks ({@code ._name}) that mean
+     * nothing on Android or Windows, and a Mac-packed folder shows up as
+     * "…/folder" plus "…/__MACOSX/folder" entries. They are dropped from the
+     * listing and skipped while extracting: keeping them only produces junk files
+     * (and, on Windows, files nobody can open).</p>
+     *
+     * @param entryName normalized entry path inside the archive
+     */
+    public static boolean isMacMetadataEntry(String entryName) {
+        if (entryName == null || entryName.isEmpty()) {
+            return false;
+        }
+        String name = entryName;
+        while (name.startsWith("/")) {
+            name = name.substring(1);
+        }
+        int slash = name.indexOf('/');
+        String firstSegment = slash >= 0 ? name.substring(0, slash) : name;
+        return "__MACOSX".equalsIgnoreCase(firstSegment);
+    }
+
+    /**
      * Verifies that {@code dir} can actually be written to by creating and deleting a
      * probe file. {@link File#canWrite()} alone reports stale results on Android's
      * storage layer and would let extraction fail later with a confusing error.

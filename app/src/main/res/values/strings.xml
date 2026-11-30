@@ -77,7 +77,12 @@
     <string name="decompress_final_path">最终目录：%1$s</string>
     <string name="decompress_encrypted_hint">该压缩包已加密，请输入密码</string>
     <string name="decompress_start">开始解压</string>
-    <string name="decompress_done">解压完成：%1$s</string>
+    <string name="decompress_done_title">解压完成</string>
+    <string name="decompress_done_summary">文件已解压到下面的目录：</string>
+    <string name="decompress_done_hint">可以在这里用系统文件管理器打开，查看、移动或分享解压出来的文件。</string>
+    <string name="decompress_open_folder">打开文件夹</string>
+    <string name="decompress_open_folder_failed">没有找到可以打开文件夹的应用，请到文件管理器中查看</string>
+    <string name="decompress_done_close">知道了</string>
     <string name="decompress_info">%1$s · %2$s · %3$s</string>
     <string name="decompress_password_wrong">密码错误，请重新输入</string>
     <string name="picker_selected_mark">已选中</string>

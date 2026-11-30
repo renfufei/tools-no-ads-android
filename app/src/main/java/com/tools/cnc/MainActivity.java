@@ -23,6 +23,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.fragment.app.Fragment;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.NavGraph;
@@ -31,6 +32,7 @@ import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
 import com.tools.cnc.databinding.ActivityMainBinding;
+import com.tools.cnc.ui.UpNavigable;
 import com.tools.cnc.ui.archive.DecompressFragment;
 import com.tools.cnc.ui.archive.ErrorDialogFragment;
 import com.tools.cnc.ui.open.OpenedImageFragment;
@@ -269,6 +271,12 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupWithNavController(binding.bottomNav, navController);
         NavigationUI.setupWithNavController(binding.navRail, navController);
 
+        // NavigationUI's own arrow listener pops exactly one entry, which cannot express
+        // "up one directory" in the file picker. Route the arrow through
+        // onSupportNavigateUp so the current page gets a say; installed after the setup
+        // above so it is the listener that stays.
+        binding.toolbar.setNavigationOnClickListener(v -> onSupportNavigateUp());
+
         restoreDeepDestination(savedInstanceState);
     }
 
@@ -376,18 +384,48 @@ public class MainActivity extends AppCompatActivity {
         backCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                NavDestination current = navController.getCurrentDestination();
-                if (current != null && isModuleDestination(current.getId())
-                        && current.getId() != startModuleId) {
-                    binding.bottomNav.setSelectedItemId(startModuleId);
-                    return;
-                }
-                // Nothing of ours is left to pop: let the system finish the activity.
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
+                handleBack();
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+    }
+
+    /**
+     * Single place that decides what "back" means.
+     *
+     * <p>On a deep page (picker, crop, extract, scan, …) it walks one level up the
+     * navigation stack and stays in the app. The old code handed the press back to
+     * the system instead, which finishes the activity once nothing handles it - so
+     * "back" on those screens could close the whole app. It also relied on
+     * re-dispatching from inside a back callback, which is exactly the pattern
+     * predictive back (Android 15+) does not support, so popping is done here.</p>
+     */
+    private void handleBack() {
+        NavDestination current = navController == null ? null : navController.getCurrentDestination();
+        if (current == null) {
+            finish();
+            return;
+        }
+
+        if (!isModuleDestination(current.getId())) {
+            if (navController.popBackStack()) {
+                return;
+            }
+            // Nothing to pop (page reached without a parent entry): go to the module.
+            navController.navigate(startModuleId);
+            return;
+        }
+
+        if (current.getId() != startModuleId) {
+            binding.bottomNav.setSelectedItemId(startModuleId);
+            return;
+        }
+
+        // The session started on a module: leave the app.
+        if (backCallback != null) {
+            backCallback.setEnabled(false);
+        }
+        finish();
     }
 
     @Override
@@ -500,8 +538,34 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onSupportNavigateUp() {
-        return NavigationUI.navigateUp(navController, appBarConfiguration)
-                || super.onSupportNavigateUp();
+        // Pages that treat "up" as something else (the file picker walks one directory
+        // up) are asked first, so the toolbar keeps a single owner in the activity.
+        Fragment currentFragment = currentNavFragment();
+        if (currentFragment instanceof UpNavigable
+                && ((UpNavigable) currentFragment).navigateUpInPage()) {
+            return true;
+        }
+        if (NavigationUI.navigateUp(navController, appBarConfiguration)) {
+            return true;
+        }
+        // A deep page whose parent is not encoded in the graph: behave like back
+        // instead of leaving the arrow doing nothing.
+        NavDestination current = navController.getCurrentDestination();
+        if (current != null && !isModuleDestination(current.getId())) {
+            return navController.popBackStack();
+        }
+        return super.onSupportNavigateUp();
+    }
+
+    /** Fragment currently shown inside the navigation host, or {@code null}. */
+    @Nullable
+    private Fragment currentNavFragment() {
+        Fragment host = getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+        if (!(host instanceof NavHostFragment)) {
+            return null;
+        }
+        java.util.List<Fragment> children = host.getChildFragmentManager().getFragments();
+        return children.isEmpty() ? null : children.get(0);
     }
 
     @Override

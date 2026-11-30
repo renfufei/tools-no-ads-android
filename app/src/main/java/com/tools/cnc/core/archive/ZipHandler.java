@@ -241,14 +241,25 @@ public class ZipHandler {
                     canonicalOutputDir += File.separator;
                 }
 
-                int total = headers.size();
+                // Progress counts only the entries that will really be written, so a
+                // Mac-packed archive does not stall at 80% while __MACOSX entries fly by.
+                int total = 0;
+                for (FileHeader header : headers) {
+                    String name = ArchiveIO.normalizeEntryName(header.getFileName());
+                    if (!name.isEmpty() && !ArchiveIO.isMacMetadataEntry(name)) {
+                        total++;
+                    }
+                }
                 int processed = 0;
 
                 for (FileHeader header : headers) {
                     String entryName = ArchiveIO.normalizeEntryName(header.getFileName());
                     currentEntry = entryName;
                     if (entryName.isEmpty()) {
-                        processed++;
+                        continue;
+                    }
+                    // macOS metadata: dropped silently, no folder and no progress slot.
+                    if (ArchiveIO.isMacMetadataEntry(entryName)) {
                         continue;
                     }
 

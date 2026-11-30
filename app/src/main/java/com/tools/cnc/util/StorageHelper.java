@@ -1,7 +1,9 @@
 package com.tools.cnc.util;
 
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -9,6 +11,9 @@ import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
+
+import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -221,5 +226,104 @@ public class StorageHelper {
         }
         String extension = fileName.substring(dot + 1).toLowerCase(Locale.US);
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+    }
+
+    // -------------------------------------------------------------------------
+    // Opening a folder in the system file manager
+    // -------------------------------------------------------------------------
+
+    /** MIME type DocumentsUI uses for a directory document. */
+    private static final String MIME_DIRECTORY = "vnd.android.document/directory";
+
+    /** Authority of the built-in "external storage" documents provider. */
+    private static final String AUTHORITY_EXTERNAL_STORAGE =
+            "com.android.externalstorage.documents";
+
+    /**
+     * Hands {@code dir} to whichever app the system uses for folders, so the user can
+     * see the extracted files in a familiar UI instead of being told a path.
+     *
+     * <p>Android has no "open folder" API. What works on every device that ships the
+     * AOSP file manager is a {@code DocumentsUI} document URI ({@code
+     * content://com.android.externalstorage.documents/document/primary:Download/…})
+     * with the directory MIME type: {@code Files} opens right at that folder. Other
+     * file managers instead advertise {@code resource/folder}, which needs a
+     * {@code content://} URI of ours - hence the FileProvider fallback.</p>
+     *
+     * @return {@code false} when no app on this device accepted the request
+     */
+    public static boolean openFolder(Context context, File dir) {
+        if (context == null || dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        Intent documents = buildDocumentsIntent(dir);
+        if (documents != null && startActivity(context, documents)) {
+            return true;
+        }
+        Intent fileProvider = buildFileProviderFolderIntent(context, dir);
+        if (fileProvider != null && startActivity(context, fileProvider)) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Folder URI inside the primary shared storage volume, e.g.
+     * {@code primary:Download/ToolsCNC/Archive/foo}. Returns {@code null} for a folder
+     * outside that volume (app-private directories), which DocumentsUI cannot show.
+     */
+    @Nullable
+    private static Intent buildDocumentsIntent(File dir) {
+        File root = Environment.getExternalStorageDirectory();
+        if (root == null) {
+            return null;
+        }
+        String rootPath = root.getAbsolutePath();
+        String path;
+        try {
+            path = dir.getCanonicalPath();
+        } catch (IOException e) {
+            path = dir.getAbsolutePath();
+        }
+        if (!path.startsWith(rootPath + File.separator)) {
+            return null;
+        }
+        String relative = path.substring(rootPath.length() + 1);
+        if (relative.isEmpty()) {
+            return null;
+        }
+        Uri document = DocumentsContract.buildDocumentUri(
+                AUTHORITY_EXTERNAL_STORAGE, "primary:" + relative);
+        // No FLAG_GRANT_* here: the folder belongs to the external-storage provider,
+        // which the file manager reads itself. Asking to grant a URI we do not own
+        // throws SecurityException and this whole path would be skipped.
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(document, MIME_DIRECTORY);
+    }
+
+    /** Fallback for file managers (MiXplorer, Solid, …) that accept {@code resource/folder}. */
+    @Nullable
+    private static Intent buildFileProviderFolderIntent(Context context, File dir) {
+        try {
+            Uri uri = FileProvider.getUriForFile(context,
+                    context.getPackageName() + ".fileprovider", dir);
+            return new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "resource/folder")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception e) {
+            // No provider entry for this path, or the provider is not configured.
+            return null;
+        }
+    }
+
+    private static boolean startActivity(Context context, Intent intent) {
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        } catch (SecurityException e) {
+            // A provider that refuses the grant: try the next strategy.
+            return false;
+        }
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Read-only path box in the "解压完成" dialog. Uses the concrete surface colour
+  instead of ?attr/colorSurfaceVariant: that attribute resolves to Material's
+  default lavender inside a shape drawable, which looked wrong on this theme.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/surface_variant" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/outline_variant" />
+    <corners android:radius="8dp" />
+</shape>

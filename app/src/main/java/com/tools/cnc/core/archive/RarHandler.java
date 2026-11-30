@@ -115,14 +115,24 @@ public class RarHandler {
                     canonicalOutputDir += File.separator;
                 }
 
-                int total = headers.size();
+                // Only entries that are actually written count towards the progress.
+                int total = 0;
+                for (FileHeader header : headers) {
+                    String name = ArchiveIO.normalizeEntryName(resolveEntryName(header));
+                    if (!name.isEmpty() && !ArchiveIO.isMacMetadataEntry(name)) {
+                        total++;
+                    }
+                }
                 int processed = 0;
 
                 for (FileHeader header : headers) {
                     String entryName = ArchiveIO.normalizeEntryName(resolveEntryName(header));
                     currentEntry = entryName;
                     if (entryName.isEmpty()) {
-                        processed++;
+                        continue;
+                    }
+                    // macOS metadata (__MACOSX/._name) is dropped without a trace.
+                    if (ArchiveIO.isMacMetadataEntry(entryName)) {
                         continue;
                     }
 

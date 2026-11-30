@@ -7,7 +7,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -363,9 +362,10 @@ public class DecompressFragment extends Fragment {
             public void onSuccess(String outputPath) {
                 viewModel.setDecompressing(false);
                 dismissProgress();
-                Toast.makeText(requireContext(),
-                        getString(R.string.decompress_done, outputPath),
-                        Toast.LENGTH_LONG).show();
+                // A toast disappears before the path can be read; the dialog states
+                // where the files went and can open that folder straight away.
+                DecompressDoneDialogFragment.newInstance(outputPath)
+                        .show(getChildFragmentManager(), DecompressDoneDialogFragment.TAG);
             }
 
             @Override

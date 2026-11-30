@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavBackStackEntry;
@@ -18,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.FragmentFilePickerBinding;
+import com.tools.cnc.ui.UpNavigable;
 import com.tools.cnc.util.FileUtils;
 
 import java.io.File;
@@ -34,7 +34,7 @@ import java.util.List;
  *       compression/decompression output directory).</li>
  * </ul>
  */
-public class FilePickerFragment extends Fragment {
+public class FilePickerFragment extends Fragment implements UpNavigable {
 
     public static final String ARG_MODE = "picker_mode";
     /** Optional initial folder, used by the directory picker. */
@@ -89,7 +89,6 @@ public class FilePickerFragment extends Fragment {
             binding.btnConfirm.setText(R.string.file_picker_confirm);
         }
         updateToolbarTitle();
-        installUpNavigation();
 
         adapter = new FileAdapter();
         // Folder rows get an explicit pick button so "enter" and "select" are distinct.
@@ -122,10 +121,13 @@ public class FilePickerFragment extends Fragment {
                 getViewLifecycleOwner(), new OnBackPressedCallback(true) {
                     @Override
                     public void handleOnBackPressed() {
-                        if (!viewModel.navigateUp()) {
-                            setEnabled(false);
-                            requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                        if (viewModel.navigateUp()) {
+                            return;
                         }
+                        // At the file system root: back leaves the picker (the same as
+                        // the "取消" action). Re-dispatching to the system here is what
+                        // used to close the whole app.
+                        Navigation.findNavController(requireView()).popBackStack();
                     }
                 });
 
@@ -154,19 +156,15 @@ public class FilePickerFragment extends Fragment {
     /**
      * The toolbar up arrow browses one directory up instead of leaving the picker: in a
      * file browser "up" means the parent folder, and exiting the picker has its own
-     * "取消" action in the app bar (see MainActivity#setUpAppBarAction). Only at the file
-     * system root does the arrow fall back to closing the picker.
+     * "取消" action in the app bar. Only at the file system root does the arrow fall
+     * back to closing the picker, which the activity does when this returns false.
+     *
+     * <p>Called by the activity rather than wired to the toolbar directly: a listener
+     * installed here survived the fragment and crashed every later arrow tap.</p>
      */
-    private void installUpNavigation() {
-        Toolbar toolbar = requireActivity().findViewById(R.id.toolbar);
-        if (toolbar == null) {
-            return;
-        }
-        toolbar.setNavigationOnClickListener(v -> {
-            if (!viewModel.navigateUp()) {
-                Navigation.findNavController(requireView()).popBackStack();
-            }
-        });
+    @Override
+    public boolean navigateUpInPage() {
+        return viewModel != null && viewModel.navigateUp();
     }
 
     private void applySelection(FileItem item, boolean selected) {

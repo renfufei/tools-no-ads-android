@@ -82,6 +82,11 @@ public final class ArchiveContents {
             if (entry == null || entry.name == null || entry.name.isEmpty()) {
                 return this;
             }
+            // macOS's "__MACOSX" resource forks are dropped before counting, so the
+            // "N files / M folders" summary describes what the user will actually get.
+            if (ArchiveIO.isMacMetadataEntry(entry.name)) {
+                return this;
+            }
             totalCount++;
             if (entry.directory) {
                 folderCount++;
