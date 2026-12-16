@@ -10,8 +10,8 @@ android {
         applicationId "com.tools.cnc"
         minSdk 24
         targetSdk 35
-        versionCode 32
-        versionName "1.0.31"
+        versionCode 33
+        versionName "1.0.32"
         setProperty("archivesBaseName", "tools-cnc-app-v${versionName}")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

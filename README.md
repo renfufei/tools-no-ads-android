@@ -12,18 +12,18 @@
 
 ## 下载
 
-**最新版 v1.0.31** · 约 15 MB · Android 7.0 及以上 · arm64 / armv7 / x86_64
+**最新版 v1.0.32** · 约 15 MB · Android 7.0 及以上 · arm64 / armv7 / x86_64
 
-> ### [⬇️ 点击下载 APK](https://github.com/renfufei/tools-no-ads-android/releases/download/v1.0.31/tools-cnc-app-v1.0.31-debug.apk)
+> ### [⬇️ 点击下载 APK](https://github.com/renfufei/tools-no-ads-android/releases/download/v1.0.32/tools-cnc-app-v1.0.32-debug.apk)
 
 - 只想拿最新版：[前往 Releases 最新版页面](https://github.com/renfufei/tools-no-ads-android/releases/latest)
 - 想看更新记录：[全部版本](https://github.com/renfufei/tools-no-ads-android/releases)
 
 | | |
 |---|---|
-| 版本 | v1.0.31（versionCode 32） |
-| 更新日期 | 2026-11-30 |
-| 安装包 | `tools-cnc-app-v1.0.31-debug.apk` |
+| 版本 | v1.0.32（versionCode 33） |
+| 更新日期 | 2026-12-16 |
+| 安装包 | `tools-cnc-app-v1.0.32-debug.apk` |
 | 系统要求 | Android 7.0（API 24）及以上 |
 | 应用包名 | `com.tools.cnc` |
 
@@ -67,6 +67,13 @@
 - 输出格式为 **ZIP**，Windows、macOS、手机都能直接打开
 - 加密码后，对方必须输密码才能解压
 - 打包结果默认落在 `Download/ToolsCNC/`
+- **选文件时就能看清**：图片直接显示缩略图；其他文件按类型给出彩色标识（PDF 红、DOCX 蓝、XLSX 绿、MP4 粉、APK 绿…），不用一个个点开猜
+- **列表可排序**：按名称（中文按拼音）或修改时间，正序 / 倒序一键切换，会记住上次选择
+- **压缩完成**：弹窗给出压缩包的完整路径，点「打开文件夹」直接用系统文件管理器定位到所在目录
+
+| 选择文件：缩略图 + 类型标识 + 排序 |
+|:--:|
+| <img src="docs/screenshots/file-picker.png" width="250"> |
 
 ### 解压
 

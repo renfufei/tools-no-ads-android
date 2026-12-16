@@ -1,5 +1,7 @@
 package com.tools.cnc.ui.archive;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -40,6 +42,10 @@ public class FilePickerFragment extends Fragment implements UpNavigable {
     /** Optional initial folder, used by the directory picker. */
     public static final String ARG_START_DIR = "picker_start_dir";
 
+    private static final String PREFS_PICKER = "picker_prefs";
+    private static final String KEY_SORT_FIELD = "sort_field";
+    private static final String KEY_SORT_ASCENDING = "sort_ascending";
+
     private FragmentFilePickerBinding binding;
     private FilePickerViewModel viewModel;
     private FileAdapter adapter;
@@ -68,6 +74,7 @@ public class FilePickerFragment extends Fragment implements UpNavigable {
 
         viewModel = new ViewModelProvider(this).get(FilePickerViewModel.class);
         viewModel.setMode(mode);
+        applySavedSort();
 
         // Open on the caller's folder when it asked for one.
         String startDir = args == null ? null : args.getString(ARG_START_DIR);
@@ -116,6 +123,23 @@ public class FilePickerFragment extends Fragment implements UpNavigable {
         });
 
         binding.btnConfirm.setOnClickListener(v -> confirmSelection());
+        binding.btnSort.setOnClickListener(v -> showSortDialog());
+
+        // The sort dialog reports its choice back through the Fragment Result API;
+        // the listener lives on this fragment's child manager (where the dialog is
+        // shown), so it is restored along with the view.
+        getChildFragmentManager().setFragmentResultListener(
+                PickerSortDialogFragment.RESULT_KEY, getViewLifecycleOwner(),
+                (requestKey, result) -> {
+                    String field = result.getString(PickerSortDialogFragment.RESULT_FIELD,
+                            PickerSortDialogFragment.FIELD_NAME);
+                    boolean ascending = result.getBoolean(
+                            PickerSortDialogFragment.RESULT_ASCENDING, true);
+                    applySort(PickerSortDialogFragment.FIELD_MODIFIED.equals(field)
+                                    ? FilePickerViewModel.SortField.MODIFIED
+                                    : FilePickerViewModel.SortField.NAME,
+                            ascending, true);
+                });
 
         requireActivity().getOnBackPressedDispatcher().addCallback(
                 getViewLifecycleOwner(), new OnBackPressedCallback(true) {
@@ -274,6 +298,71 @@ public class FilePickerFragment extends Fragment implements UpNavigable {
         } else {
             navController.navigate(R.id.action_picker_to_compress);
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Sorting
+    // -------------------------------------------------------------------------
+
+    /** Restores the sort chosen on a previous visit; defaults to name A→Z. */
+    private void applySavedSort() {
+        SharedPreferences prefs =
+                requireContext().getSharedPreferences(PREFS_PICKER, Context.MODE_PRIVATE);
+        String field = prefs.getString(KEY_SORT_FIELD, null);
+        if (field == null) {
+            updateSortLabel();
+            return;
+        }
+        applySort(PickerSortDialogFragment.FIELD_MODIFIED.equals(field)
+                        ? FilePickerViewModel.SortField.MODIFIED
+                        : FilePickerViewModel.SortField.NAME,
+                prefs.getBoolean(KEY_SORT_ASCENDING, true), false);
+    }
+
+    private void applySort(FilePickerViewModel.SortField field, boolean ascending,
+                           boolean persist) {
+        viewModel.setSort(field, ascending);
+        updateSortLabel();
+        if (!persist) {
+            return;
+        }
+        requireContext().getSharedPreferences(PREFS_PICKER, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_SORT_FIELD,
+                        field == FilePickerViewModel.SortField.MODIFIED
+                                ? PickerSortDialogFragment.FIELD_MODIFIED
+                                : PickerSortDialogFragment.FIELD_NAME)
+                .putBoolean(KEY_SORT_ASCENDING, ascending)
+                .apply();
+    }
+
+    /** Button label mirrors the active order, e.g. "名称 ↑" or "时间 ↓". */
+    private void updateSortLabel() {
+        if (binding == null || viewModel == null) {
+            return;
+        }
+        boolean byName = viewModel.getSortField() == FilePickerViewModel.SortField.NAME;
+        boolean ascending = viewModel.isSortAscending();
+        int label;
+        if (byName) {
+            label = ascending
+                    ? R.string.picker_sort_button_name_asc
+                    : R.string.picker_sort_button_name_desc;
+        } else {
+            label = ascending
+                    ? R.string.picker_sort_button_modified_asc
+                    : R.string.picker_sort_button_modified_desc;
+        }
+        binding.btnSort.setText(label);
+    }
+
+    private void showSortDialog() {
+        PickerSortDialogFragment.newInstance(
+                        viewModel.getSortField() == FilePickerViewModel.SortField.MODIFIED
+                                ? PickerSortDialogFragment.FIELD_MODIFIED
+                                : PickerSortDialogFragment.FIELD_NAME,
+                        viewModel.isSortAscending())
+                .show(getChildFragmentManager(), PickerSortDialogFragment.RESULT_KEY);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.tools.cnc.ui.archive;
 
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -14,6 +15,9 @@ import com.google.android.material.color.MaterialColors;
 import com.tools.cnc.R;
 import com.tools.cnc.databinding.ItemFileBinding;
 import com.tools.cnc.util.FileUtils;
+import com.tools.cnc.util.ThumbnailLoader;
+
+import java.util.Locale;
 
 /**
  * Row list for the file picker and archive browser.
@@ -132,22 +136,7 @@ public class FileAdapter extends ListAdapter<FileItem, FileAdapter.ViewHolder> {
                     selected ? Typeface.BOLD : Typeface.NORMAL);
 
             final boolean isFolder = item.getType() == FileItem.FileType.FOLDER;
-            switch (item.getType()) {
-                case FOLDER:
-                    binding.ivFileIcon.setImageResource(R.drawable.ic_folder);
-                    binding.tvFileInfo.setText(FileUtils.formatDate(item.getLastModified()));
-                    break;
-                case ZIP:
-                case RAR:
-                case SEVEN_ZIP:
-                    binding.ivFileIcon.setImageResource(R.drawable.ic_zip);
-                    binding.tvFileInfo.setText(FileUtils.formatFileSize(item.getSize()));
-                    break;
-                default:
-                    binding.ivFileIcon.setImageResource(R.drawable.ic_file);
-                    binding.tvFileInfo.setText(FileUtils.formatFileSize(item.getSize()));
-                    break;
-            }
+            bindLeadingTile(item);
 
             // Folder rows: explicit "select this folder" button, separate from entering it.
             boolean showPickButton = folderPickEnabled && isFolder;
@@ -199,6 +188,146 @@ public class FileAdapter extends ListAdapter<FileItem, FileAdapter.ViewHolder> {
             });
 
             itemView.setOnLongClickListener(null);
+        }
+
+        /**
+         * Draws the leading 44dp tile: a thumbnail for images, the folder / archive
+         * icon for those, and a coloured extension tile for everything else. Every
+         * branch resets the three children first because rows are recycled.
+         */
+        private void bindLeadingTile(FileItem item) {
+            binding.tvFileExt.setVisibility(View.GONE);
+            binding.ivFileThumb.setVisibility(View.GONE);
+            binding.ivFileThumb.setTag(null);
+            binding.ivFileThumb.setImageDrawable(null);
+            binding.ivFileIcon.setVisibility(View.VISIBLE);
+
+            if (item.getType() == FileItem.FileType.FOLDER) {
+                binding.ivFileIcon.setImageResource(R.drawable.ic_folder);
+                binding.tvFileInfo.setText(FileUtils.formatDate(item.getLastModified()));
+                return;
+            }
+
+            binding.tvFileInfo.setText(FileUtils.formatFileSize(item.getSize()));
+
+            if (item.isArchive()) {
+                binding.ivFileIcon.setImageResource(R.drawable.ic_zip);
+                return;
+            }
+
+            String name = item.getName();
+            if (FileUtils.isImage(name)) {
+                binding.ivFileIcon.setImageResource(R.drawable.ic_file_image);
+                loadThumbnail(item);
+                return;
+            }
+
+            String ext = FileUtils.getExtension(name);
+            if (ext.isEmpty()) {
+                binding.ivFileIcon.setImageResource(R.drawable.ic_file);
+                return;
+            }
+            binding.ivFileIcon.setVisibility(View.GONE);
+            binding.tvFileExt.setVisibility(View.VISIBLE);
+            binding.tvFileExt.setText(extensionLabel(ext));
+            binding.tvFileExt.setBackgroundTintList(
+                    ColorStateList.valueOf(extensionColor(ext)));
+        }
+
+        /**
+         * Loads an image's thumbnail. The tile's tag holds the key of the file it
+         * was last bound to: a decode that arrives after the row has been recycled
+         * (or rebound to another file) no longer matches and is dropped.
+         */
+        private void loadThumbnail(FileItem item) {
+            final String key = ThumbnailLoader.keyOf(item.getFile());
+            binding.ivFileThumb.setTag(key);
+            int targetPx = Math.round(48f
+                    * binding.fileIconBox.getResources().getDisplayMetrics().density);
+            ThumbnailLoader.get().load(item.getFile(), targetPx, bitmap -> {
+                if (!key.equals(binding.ivFileThumb.getTag())) {
+                    return;
+                }
+                if (bitmap != null) {
+                    binding.ivFileThumb.setImageBitmap(bitmap);
+                    binding.ivFileThumb.setVisibility(View.VISIBLE);
+                    binding.ivFileIcon.setVisibility(View.GONE);
+                }
+            });
+        }
+    }
+
+    /** Up to four upper-case characters for the extension tile ("PDF", "DOCX", "MP4"). */
+    private static String extensionLabel(String ext) {
+        String upper = ext.toUpperCase(Locale.ROOT);
+        return upper.length() > 4 ? upper.substring(0, 4) : upper;
+    }
+
+    /** Tile colour by file family, so document types stand apart at a glance. */
+    private static int extensionColor(String ext) {
+        switch (ext) {
+            case "pdf":
+                return 0xFFE53935;
+            case "doc":
+            case "docx":
+            case "odt":
+            case "rtf":
+            case "pages":
+                return 0xFF1E88E5;
+            case "xls":
+            case "xlsx":
+            case "csv":
+            case "ods":
+            case "numbers":
+                return 0xFF43A047;
+            case "ppt":
+            case "pptx":
+            case "odp":
+            case "key":
+                return 0xFFFB8C00;
+            case "txt":
+            case "md":
+            case "log":
+                return 0xFF607D8B;
+            case "mp3":
+            case "wav":
+            case "flac":
+            case "aac":
+            case "ogg":
+            case "m4a":
+            case "amr":
+                return 0xFFEF6C00;
+            case "mp4":
+            case "mkv":
+            case "mov":
+            case "avi":
+            case "webm":
+            case "3gp":
+                return 0xFFD81B60;
+            case "apk":
+            case "apks":
+            case "xapk":
+                return 0xFF2E7D32;
+            case "java":
+            case "kt":
+            case "py":
+            case "js":
+            case "ts":
+            case "html":
+            case "css":
+            case "json":
+            case "xml":
+            case "yml":
+            case "yaml":
+            case "sh":
+            case "c":
+            case "cpp":
+            case "h":
+            case "go":
+            case "rs":
+                return 0xFF00897B;
+            default:
+                return 0xFF546E7A;
         }
     }
 }

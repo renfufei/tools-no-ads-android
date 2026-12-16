@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Body of the "解压完成" dialog.
+  Shared "done" dialog card for decompression and compression.
 
   Deliberately NOT a MaterialAlertDialog: Material's dialog theme chain resets the
   surface roles to its own lavender (#ECE6F0), and a theme override does not reach
@@ -9,6 +9,7 @@
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="16dp"
@@ -25,19 +26,19 @@
         android:id="@+id/tv_done_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/decompress_done_title"
         android:textColor="@color/on_surface"
         android:textSize="20sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        tools:text="解压完成" />
 
     <TextView
         android:id="@+id/tv_done_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="@string/decompress_done_summary"
         android:textColor="@color/on_surface_variant"
-        android:textSize="14sp" />
+        android:textSize="14sp"
+        tools:text="文件已解压到下面的目录：" />
 
     <TextView
         android:id="@+id/tv_done_path"
@@ -50,16 +51,17 @@
         android:textColor="@color/on_surface"
         android:textIsSelectable="true"
         android:textSize="13sp"
-        android:typeface="monospace" />
+        android:typeface="monospace"
+        tools:text="/storage/emulated/0/Download/ToolsCNC/Archive/demo" />
 
     <TextView
         android:id="@+id/tv_done_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="@string/decompress_done_hint"
         android:textColor="@color/on_surface_variant"
-        android:textSize="12sp" />
+        android:textSize="12sp"
+        tools:text="可以在这里用系统文件管理器打开。" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_open_folder"
@@ -69,7 +71,7 @@
         android:insetBottom="0dp"
         android:insetTop="0dp"
         android:minHeight="0dp"
-        android:text="@string/decompress_open_folder"
+        android:text="@string/archive_done_open_folder"
         android:textSize="15sp"
         app:cornerRadius="24dp" />
 
@@ -82,7 +84,7 @@
         android:insetBottom="0dp"
         android:insetTop="0dp"
         android:minHeight="0dp"
-        android:text="@string/decompress_done_close"
+        android:text="@string/archive_done_close"
         android:textColor="@color/on_surface_variant"
         android:textSize="15sp" />
 

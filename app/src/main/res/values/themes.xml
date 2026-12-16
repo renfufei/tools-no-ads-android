@@ -30,4 +30,14 @@
         <item name="colorSecondaryContainer">@color/secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
     </style>
+
+    <!--
+      Rounded 10dp square for the file picker's thumbnail tile. ShapeableImageView
+      clips its drawable to this shape, so a centre-cropped photo cannot spill
+      square corners onto the row.
+    -->
+    <style name="ShapeAppearance.ToolsCNC.Thumb" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
 </resources>

@@ -80,12 +80,24 @@
     <string name="decompress_done_title">解压完成</string>
     <string name="decompress_done_summary">文件已解压到下面的目录：</string>
     <string name="decompress_done_hint">可以在这里用系统文件管理器打开，查看、移动或分享解压出来的文件。</string>
-    <string name="decompress_open_folder">打开文件夹</string>
-    <string name="decompress_open_folder_failed">没有找到可以打开文件夹的应用，请到文件管理器中查看</string>
-    <string name="decompress_done_close">知道了</string>
+    <string name="archive_done_open_folder">打开文件夹</string>
+    <string name="archive_open_folder_failed">没有找到可以打开文件夹的应用，请到文件管理器中查看</string>
+    <string name="archive_done_close">知道了</string>
+    <string name="compress_done_title">压缩完成</string>
+    <string name="compress_done_summary">压缩包已保存到下面的位置：</string>
+    <string name="compress_done_hint">点「打开文件夹」会用系统文件管理器定位到压缩包所在目录，方便分享或移动。</string>
     <string name="decompress_info">%1$s · %2$s · %3$s</string>
     <string name="decompress_password_wrong">密码错误，请重新输入</string>
     <string name="picker_selected_mark">已选中</string>
+    <string name="picker_sort">排序方式</string>
+    <string name="picker_sort_name_asc">名称 A → Z</string>
+    <string name="picker_sort_name_desc">名称 Z → A</string>
+    <string name="picker_sort_modified_desc">修改时间 从新到旧</string>
+    <string name="picker_sort_modified_asc">修改时间 从旧到新</string>
+    <string name="picker_sort_button_name_asc">名称 ↑</string>
+    <string name="picker_sort_button_name_desc">名称 ↓</string>
+    <string name="picker_sort_button_modified_asc">时间 ↑</string>
+    <string name="picker_sort_button_modified_desc">时间 ↓</string>
 
     <!-- Image Tools -->
     <string name="image_tools_title">图片工具</string>

@@ -5,7 +5,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -305,9 +304,18 @@ public class CompressFragment extends Fragment {
                     @Override
                     public void onSuccess(String outputPath) {
                         dismissProgress();
-                        Toast.makeText(requireContext(),
-                                getString(R.string.success) + "\n" + outputPath,
-                                Toast.LENGTH_LONG).show();
+                        // Same confirmation as extraction: state where the archive
+                        // landed and offer to open its folder in the system file
+                        // manager instead of a toast that vanishes.
+                        File folder = outputPath == null
+                                ? outputDir : new File(outputPath).getParentFile();
+                        ArchiveDoneDialogFragment.newInstance(
+                                        getString(R.string.compress_done_title),
+                                        getString(R.string.compress_done_summary),
+                                        outputPath == null ? "" : outputPath,
+                                        folder == null ? null : folder.getAbsolutePath(),
+                                        getString(R.string.compress_done_hint))
+                                .show(getChildFragmentManager(), ArchiveDoneDialogFragment.TAG);
                     }
 
                     @Override

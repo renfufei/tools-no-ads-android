@@ -364,8 +364,13 @@ public class DecompressFragment extends Fragment {
                 dismissProgress();
                 // A toast disappears before the path can be read; the dialog states
                 // where the files went and can open that folder straight away.
-                DecompressDoneDialogFragment.newInstance(outputPath)
-                        .show(getChildFragmentManager(), DecompressDoneDialogFragment.TAG);
+                ArchiveDoneDialogFragment.newInstance(
+                                getString(R.string.decompress_done_title),
+                                getString(R.string.decompress_done_summary),
+                                outputPath,
+                                outputPath,
+                                getString(R.string.decompress_done_hint))
+                        .show(getChildFragmentManager(), ArchiveDoneDialogFragment.TAG);
             }
 
             @Override

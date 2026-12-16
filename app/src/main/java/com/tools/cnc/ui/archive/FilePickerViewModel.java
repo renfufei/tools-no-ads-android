@@ -7,9 +7,11 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import java.io.File;
+import java.text.Collator;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * File browser backing the picker screen. Works in three modes:
@@ -27,11 +29,21 @@ public class FilePickerViewModel extends ViewModel {
     public static final String MODE_DECOMPRESS = "decompress";
     public static final String MODE_PICK_DIR = "pick_dir";
 
+    /** What the picker list is ordered by; the direction is {@link #sortAscending}. */
+    public enum SortField {
+        NAME, MODIFIED
+    }
+
     private final MutableLiveData<List<FileItem>> fileList = new MutableLiveData<>();
     private final MutableLiveData<String> currentPath = new MutableLiveData<>();
 
     private String mode = MODE_COMPRESS;
     private File currentDir;
+    private SortField sortField = SortField.NAME;
+    private boolean sortAscending = true;
+
+    /** Chinese-aware name order (pinyin), so 中文文件名 do not fall back to code points. */
+    private final Collator nameCollator = Collator.getInstance(Locale.CHINA);
 
     public FilePickerViewModel() {
         navigateTo(Environment.getExternalStorageDirectory());
@@ -59,6 +71,34 @@ public class FilePickerViewModel extends ViewModel {
 
     public boolean isDirMode() {
         return MODE_PICK_DIR.equals(mode);
+    }
+
+    public SortField getSortField() {
+        return sortField;
+    }
+
+    public boolean isSortAscending() {
+        return sortAscending;
+    }
+
+    /**
+     * Changes the ordering and re-publishes the current directory immediately.
+     *
+     * <p>Selection is kept: the items are immutable and reordered as-is, so a ticked
+     * row still carries its selected flag after the move.</p>
+     */
+    public void setSort(SortField field, boolean ascending) {
+        if (field == null) {
+            return;
+        }
+        sortField = field;
+        sortAscending = ascending;
+        List<FileItem> items = fileList.getValue();
+        if (items != null) {
+            List<FileItem> sorted = new ArrayList<>(items);
+            sorted.sort(comparator());
+            notifyListChanged(sorted);
+        }
     }
 
     public void navigateTo(File dir) {
@@ -181,6 +221,36 @@ public class FilePickerViewModel extends ViewModel {
         loadFiles();
     }
 
+    /**
+     * Folders always stay above files - that is what makes a folder tree
+     * navigable regardless of the chosen order. Within each group the list follows
+     * {@link #sortField} and {@link #sortAscending}; names use a Chinese collator
+     * (pinyin order) instead of raw code points, and exact ties fall back to a
+     * plain compare so the order never flickers between loads.
+     */
+    private Comparator<FileItem> comparator() {
+        return (a, b) -> {
+            boolean aFolder = a.getType() == FileItem.FileType.FOLDER;
+            boolean bFolder = b.getType() == FileItem.FileType.FOLDER;
+            if (aFolder != bFolder) {
+                return aFolder ? -1 : 1;
+            }
+            int cmp;
+            if (sortField == SortField.MODIFIED) {
+                cmp = Long.compare(a.getLastModified(), b.getLastModified());
+                if (cmp == 0) {
+                    cmp = nameCollator.compare(a.getName(), b.getName());
+                }
+            } else {
+                cmp = nameCollator.compare(a.getName(), b.getName());
+                if (cmp == 0) {
+                    cmp = a.getName().compareTo(b.getName());
+                }
+            }
+            return sortAscending ? cmp : -cmp;
+        };
+    }
+
     private void loadFiles() {
         if (currentDir == null) {
             return;
@@ -188,11 +258,6 @@ public class FilePickerViewModel extends ViewModel {
         File[] files = currentDir.listFiles();
         List<FileItem> items = new ArrayList<>();
         if (files != null) {
-            Arrays.sort(files, (a, b) -> {
-                if (a.isDirectory() && !b.isDirectory()) return -1;
-                if (!a.isDirectory() && b.isDirectory()) return 1;
-                return a.getName().compareToIgnoreCase(b.getName());
-            });
             for (File file : files) {
                 if (file.getName().startsWith(".")) {
                     continue;
@@ -210,6 +275,7 @@ public class FilePickerViewModel extends ViewModel {
                 }
                 items.add(item);
             }
+            items.sort(comparator());
         }
         fileList.setValue(items);
     }

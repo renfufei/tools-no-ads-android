@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Row of the file picker.
+
+  The leading 44dp tile is the "what is this file" preview: a decoded thumbnail
+  for images, the yellow folder or blue archive icon for those, and a coloured
+  extension tile (PDF / DOCX / MP4 …) for everything else. The tile keeps a
+  neutral backdrop so rows line up whether or not a thumbnail is shown.
+-->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -10,15 +18,45 @@
     android:layout_marginEnd="8dp"
     android:layout_marginTop="2dp"
     android:layout_marginBottom="2dp"
-    android:minHeight="56dp"
+    android:minHeight="64dp"
     android:gravity="center_vertical"
     android:background="@drawable/bg_file_item">
 
-    <ImageView
-        android:id="@+id/iv_file_icon"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:contentDescription="@null" />
+    <FrameLayout
+        android:id="@+id/file_icon_box"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_file_tile">
+
+        <ImageView
+            android:id="@+id/iv_file_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/tv_file_ext"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_file_ext_tile"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@android:color/white"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/iv_file_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.ToolsCNC.Thumb" />
+
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
